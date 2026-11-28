@@ -66,7 +66,8 @@
                 
                 <field id="categories" translate="label comment" type="multiselect" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Include Categories</label>
-                    <source_model>Magento\Catalog\Model\Category\Attribute\Source\Categories</source_model>
+                    <source_model>RunAsRoot\AgenticCommerceProtocol\Model\Config\Source\Categories</source_model>
+                    <can_be_empty>1</can_be_empty>
                     <comment>Select categories to include in product feed (leave empty for all)</comment>
                     <depends>
                         <field id="enabled">1</field>
