@@ -13,7 +13,7 @@
             <general>
                 <enabled>0</enabled>
                 <api_key backend_model="Magento\Config\Model\Config\Backend\Encrypted"/>
-                <test_mode>0</test_mode>
+                <session_lifetime_hours>24</session_lifetime_hours>
                 <session_retention_days>30</session_retention_days>
             </general>
             <product_feed>
@@ -36,8 +36,19 @@
             <stripe>
                 <active>0</active>
                 <secret_key backend_model="Magento\Config\Model\Config\Backend\Encrypted"/>
-                <test_mode>1</test_mode>
+                <api_version>2026-09-30.preview</api_version>
+                <brands>visa,mastercard,amex</brands>
             </stripe>
         </acp>
+        <payment>
+            <acp>
+                <active>1</active>
+                <model>RunAsRoot\AgenticCommerceProtocol\Model\Payment\Method\Acp</model>
+                <title>Agentic Checkout</title>
+                <payment_action>authorize_capture</payment_action>
+                <order_status>processing</order_status>
+                <group>offline</group>
+            </acp>
+        </payment>
     </default>
 </config>

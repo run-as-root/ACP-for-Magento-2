@@ -9,8 +9,11 @@
 -->
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Cron:etc/crontab.xsd">
     <group id="default">
-        <job name="acp_cleanup_old_sessions" instance="RunAsRoot\AgenticCommerceProtocol\Cron\CleanupOldSessions" method="execute">
-            <schedule>0 2 * * *</schedule> <!-- Run daily at 2 AM -->
+        <job name="acp_cleanup" instance="RunAsRoot\AgenticCommerceProtocol\Cron\Cleanup" method="execute">
+            <schedule>0 2 * * *</schedule>
+        </job>
+        <job name="acp_send_webhooks" instance="RunAsRoot\AgenticCommerceProtocol\Cron\SendWebhooks" method="execute">
+            <schedule>* * * * *</schedule>
         </job>
         <job name="acp_generate_static_feed" instance="RunAsRoot\AgenticCommerceProtocol\Cron\GenerateFeed" method="execute">
             <schedule>0 */6 * * *</schedule> <!-- Run every 6 hours -->

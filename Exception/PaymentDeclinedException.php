@@ -13,12 +13,8 @@ namespace RunAsRoot\AgenticCommerceProtocol\Exception;
 use Magento\Framework\Exception\LocalizedException;
 
 /**
- * Exception for payment declined (ACP error code: payment_declined)
+ * The payment provider refused the payment. The session stays open for another attempt.
  */
 class PaymentDeclinedException extends LocalizedException
 {
-    public function getErrorCode(): string
-    {
-        return 'payment_declined';
-    }
 }

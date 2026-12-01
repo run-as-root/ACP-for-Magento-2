@@ -8,13 +8,17 @@
  */
 -->
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Event/etc/events.xsd">
-    <!-- Order Created -->
+    <!-- Order webhooks: anything that changes what the agent knows about an order -->
     <event name="sales_order_save_commit_after">
-        <observer name="acp_order_created" instance="RunAsRoot\AgenticCommerceProtocol\Observer\OrderCreatedObserver"/>
+        <observer name="acp_queue_order_update" instance="RunAsRoot\AgenticCommerceProtocol\Observer\QueueOrderUpdate"/>
     </event>
-    
-    <!-- Order Updated -->
-    <event name="sales_order_save_after">
-        <observer name="acp_order_updated" instance="RunAsRoot\AgenticCommerceProtocol\Observer\OrderUpdatedObserver"/>
+    <event name="sales_order_shipment_save_commit_after">
+        <observer name="acp_queue_order_update" instance="RunAsRoot\AgenticCommerceProtocol\Observer\QueueOrderUpdate"/>
+    </event>
+    <event name="sales_order_shipment_track_save_commit_after">
+        <observer name="acp_queue_order_update" instance="RunAsRoot\AgenticCommerceProtocol\Observer\QueueOrderUpdate"/>
+    </event>
+    <event name="sales_order_creditmemo_save_commit_after">
+        <observer name="acp_queue_order_update" instance="RunAsRoot\AgenticCommerceProtocol\Observer\QueueOrderUpdate"/>
     </event>
 </config>

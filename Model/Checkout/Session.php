@@ -10,88 +10,43 @@ declare(strict_types=1);
 
 namespace RunAsRoot\AgenticCommerceProtocol\Model\Checkout;
 
-use Magento\Framework\Model\AbstractModel;
-use Magento\Framework\Serialize\SerializerInterface;
-use RunAsRoot\AgenticCommerceProtocol\Api\Data\CheckoutSessionInterface;
-
 /**
- * ACP Checkout Session Model
+ * A checkout session: the link between the agent's session id, the quote and the order.
  */
-class Session extends AbstractModel implements CheckoutSessionInterface
+class Session
 {
-    private SerializerInterface $serializer;
+    public const STATUS_OPEN = 'open';
+    public const STATUS_IN_PROGRESS = 'complete_in_progress';
+    public const STATUS_COMPLETED = 'completed';
+    public const STATUS_CANCELED = 'canceled';
 
+    /**
+     * @param array<string, mixed> $data what the agent sent and Magento does not store on the quote
+     */
     public function __construct(
-        \Magento\Framework\Model\Context $context,
-        \Magento\Framework\Registry $registry,
-        SerializerInterface $serializer,
-        ?\Magento\Framework\Model\ResourceModel\AbstractResource $resource = null,
-        ?\Magento\Framework\Data\Collection\AbstractDb $resourceCollection = null,
-        array $data = []
+        public string $publicId,
+        public int $storeId,
+        public string $status = self::STATUS_OPEN,
+        public ?int $quoteId = null,
+        public ?int $orderId = null,
+        public array $data = [],
+        public ?string $expiresAt = null,
+        public ?string $createdAt = null,
+        public ?string $updatedAt = null,
+        public ?int $entityId = null,
+        public ?string $lastWebhookHash = null
     ) {
-        $this->serializer = $serializer;
-        parent::__construct($context, $registry, $resource, $resourceCollection, $data);
     }
 
-    protected function _construct(): void
+    public function isExpired(): bool
     {
-        $this->_init(\RunAsRoot\AgenticCommerceProtocol\Model\ResourceModel\CheckoutSession::class);
-    }
-    public function getCheckoutSessionId(): string
-    {
-        return (string)$this->getData(self::CHECKOUT_SESSION_ID);
+        return $this->status === self::STATUS_OPEN
+            && $this->expiresAt !== null
+            && strtotime($this->expiresAt . ' UTC') < time();
     }
 
-    public function setCheckoutSessionId(string $checkoutSessionId): CheckoutSessionInterface
+    public function isOpen(): bool
     {
-        return $this->setData(self::CHECKOUT_SESSION_ID, $checkoutSessionId);
-    }
-
-    public function getStatus(): string
-    {
-        return (string)$this->getData(self::STATUS);
-    }
-
-    public function setStatus(string $status): CheckoutSessionInterface
-    {
-        return $this->setData(self::STATUS, $status);
-    }
-
-    public function getItems(): array
-    {
-        $items = $this->getData(self::ITEMS);
-        if (is_string($items) && !empty($items)) {
-            try {
-                return $this->serializer->unserialize($items);
-            } catch (\Exception $e) {
-                return [];
-            }
-        }
-        return is_array($items) ? $items : [];
-    }
-
-    public function setItems(array $items): CheckoutSessionInterface
-    {
-        return $this->setData(self::ITEMS, $this->serializer->serialize($items));
-    }
-
-    public function getTotal(): float
-    {
-        return (float)$this->getData(self::TOTAL);
-    }
-
-    public function setTotal(float $total): CheckoutSessionInterface
-    {
-        return $this->setData(self::TOTAL, $total);
-    }
-
-    public function getCurrency(): string
-    {
-        return (string)$this->getData(self::CURRENCY);
-    }
-
-    public function setCurrency(string $currency): CheckoutSessionInterface
-    {
-        return $this->setData(self::CURRENCY, $currency);
+        return $this->status === self::STATUS_OPEN && !$this->isExpired();
     }
 }

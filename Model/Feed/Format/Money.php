@@ -10,29 +10,22 @@ declare(strict_types=1);
 
 namespace RunAsRoot\AgenticCommerceProtocol\Model\Feed\Format;
 
+use RunAsRoot\AgenticCommerceProtocol\Model\Currency\MinorUnits;
+
 /**
  * Formats amounts the way the product feed expects them: "79.99 USD".
  */
 class Money
 {
-    private const ZERO_DECIMAL_CURRENCIES = [
-        'BIF', 'CLP', 'DJF', 'GNF', 'ISK', 'JPY', 'KMF', 'KRW', 'PYG', 'RWF', 'UGX', 'VND', 'VUV', 'XAF', 'XOF', 'XPF',
-    ];
-    private const THREE_DECIMAL_CURRENCIES = ['BHD', 'IQD', 'JOD', 'KWD', 'LYD', 'OMR', 'TND'];
+    public function __construct(
+        private readonly MinorUnits $minorUnits
+    ) {
+    }
 
     public function format(float $amount, string $currencyCode): string
     {
         $currencyCode = strtoupper($currencyCode);
 
-        return number_format($amount, $this->getDecimals($currencyCode), '.', '') . ' ' . $currencyCode;
-    }
-
-    private function getDecimals(string $currencyCode): int
-    {
-        if (in_array($currencyCode, self::ZERO_DECIMAL_CURRENCIES, true)) {
-            return 0;
-        }
-
-        return in_array($currencyCode, self::THREE_DECIMAL_CURRENCIES, true) ? 3 : 2;
+        return number_format($amount, $this->minorUnits->getDecimals($currencyCode), '.', '') . ' ' . $currencyCode;
     }
 }

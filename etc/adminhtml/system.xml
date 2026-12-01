@@ -14,47 +14,44 @@
         </tab>
         
         <section id="acp" translate="label" type="text" sortOrder="100" showInDefault="1" showInWebsite="1" showInStore="1">
-            <label>General Configuration</label>
+            <label>Configuration</label>
             <tab>acp</tab>
             <resource>RunAsRoot_AgenticCommerceProtocol::config</resource>
             
             <group id="general" translate="label" type="text" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
-                <label>General Settings</label>
-                
+                <label>Checkout API</label>
+
                 <field id="enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
-                    <label>Enable Module</label>
+                    <label>Enable Checkout API</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
-                    <comment>Enable/disable the ACP module</comment>
+                    <comment><![CDATA[Serves the Agentic Checkout API at <code>/acp/checkout_sessions</code> and the discovery document at <code>/.well-known/acp.json</code>. Not needed for the product feed.]]></comment>
                 </field>
-                
+
                 <field id="api_key" translate="label comment" type="obscure" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>API Key</label>
                     <backend_model>Magento\Config\Model\Config\Backend\Encrypted</backend_model>
-                    <comment><![CDATA[API key for OpenAI authentication (Bearer token). Generate a secure random string.]]></comment>
-                    <depends>
-                        <field id="enabled">1</field>
-                    </depends>
-                </field>
-                
-                <field id="test_mode" translate="label comment" type="select" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">
-                    <label>Test Mode</label>
-                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
-                    <comment>When enabled, additional logging and validation is performed</comment>
+                    <comment>The bearer token agents authenticate with. Use a long random string and share it with the agent platform only.</comment>
                     <depends>
                         <field id="enabled">1</field>
                     </depends>
                 </field>
 
-                <field id="session_retention_days" translate="label comment" type="text" sortOrder="40" showInDefault="1" showInWebsite="1" showInStore="1">
-                    <label>Session Retention (Days)</label>
-                    <comment>How long to keep completed/canceled sessions before cleanup (default: 30 days)</comment>
-                    <validate>validate-number validate-greater-than-zero</validate>
+                <field id="session_lifetime_hours" translate="label comment" type="text" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Session Lifetime (Hours)</label>
+                    <comment>A checkout session that is not completed within this time expires.</comment>
+                    <validate>validate-digits validate-greater-than-zero</validate>
                     <depends>
                         <field id="enabled">1</field>
                     </depends>
                 </field>
+
+                <field id="session_retention_days" translate="label comment" type="text" sortOrder="40" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Retention (Days)</label>
+                    <comment>Abandoned sessions and delivered webhook records are deleted after this many days. Sessions that became an order are kept, without the buyer's data.</comment>
+                    <validate>validate-digits validate-greater-than-zero</validate>
+                </field>
             </group>
-            
+
             <group id="product_feed" translate="label" type="text" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
                 <label>Product Feed Settings</label>
                 
@@ -183,27 +180,27 @@
             </group>
             
             <group id="webhooks" translate="label" type="text" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">
-                <label>Webhook Settings</label>
-                
+                <label>Order Webhooks</label>
+
                 <field id="enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Enable Webhooks</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
-                    <comment>Send order event notifications to OpenAI</comment>
+                    <comment>Tells the agent platform when an order placed through the checkout API is created, shipped, refunded or canceled. Sent by cron.</comment>
                 </field>
-                
+
                 <field id="endpoint_url" translate="label comment" type="text" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Webhook Endpoint URL</label>
-                    <comment>OpenAI webhook endpoint for order events</comment>
+                    <comment>The order events URL the agent platform gave you.</comment>
                     <validate>validate-url</validate>
                     <depends>
                         <field id="enabled">1</field>
                     </depends>
                 </field>
-                
+
                 <field id="signing_secret" translate="label comment" type="obscure" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Webhook Signing Secret</label>
                     <backend_model>Magento\Config\Model\Config\Backend\Encrypted</backend_model>
-                    <comment>Secret for HMAC signature generation</comment>
+                    <comment><![CDATA[Used for the <code>Merchant-Signature</code> header (HMAC-SHA256).]]></comment>
                     <depends>
                         <field id="enabled">1</field>
                     </depends>
@@ -211,18 +208,18 @@
             </group>
 
             <group id="security" translate="label" type="text" sortOrder="35" showInDefault="1" showInWebsite="1" showInStore="1">
-                <label>Security Settings</label>
+                <label>Request Signatures</label>
 
                 <field id="signature_validation_enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
-                    <label>Enable Signature Validation</label>
+                    <label>Require Signed Requests</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
-                    <comment>Validate HMAC SHA256 signatures on API requests</comment>
+                    <comment><![CDATA[Rejects checkout API requests without a valid <code>Signature</code> header: HMAC-SHA256 over <code>&lt;Timestamp header&gt;.&lt;raw body&gt;</code>, base64url or hex encoded.]]></comment>
                 </field>
 
                 <field id="signature_secret" translate="label comment" type="obscure" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Signature Secret</label>
                     <backend_model>Magento\Config\Model\Config\Backend\Encrypted</backend_model>
-                    <comment><![CDATA[Shared secret for HMAC signature validation (different from API key)]]></comment>
+                    <comment>Shared secret for the request signature. Do not reuse the API key.</comment>
                     <depends>
                         <field id="signature_validation_enabled">1</field>
                     </depends>
@@ -230,33 +227,51 @@
 
                 <field id="timestamp_tolerance" translate="label comment" type="text" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Timestamp Tolerance (Seconds)</label>
-                    <comment>Maximum age of requests to prevent replay attacks (default: 300 seconds / 5 minutes)</comment>
-                    <validate>validate-number validate-greater-than-zero</validate>
+                    <comment>Signed requests older than this are rejected.</comment>
+                    <validate>validate-digits validate-greater-than-zero</validate>
+                    <depends>
+                        <field id="signature_validation_enabled">1</field>
+                    </depends>
                 </field>
             </group>
 
             <group id="stripe" translate="label" type="text" sortOrder="40" showInDefault="1" showInWebsite="1" showInStore="1">
-                <label>Stripe Payment Settings</label>
+                <label>Payment: Stripe Shared Payment Tokens</label>
 
                 <field id="active" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
-                    <label>Enable Stripe Payments</label>
+                    <label>Enable</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
-                    <comment>Enable Stripe Delegated Payment processing</comment>
+                    <comment><![CDATA[Offers card payment to agents. The agent delivers a Stripe Shared Payment Token, which is charged on your Stripe account when the order is placed. Without a payment handler no checkout session can be completed.]]></comment>
                 </field>
 
                 <field id="secret_key" translate="label comment" type="obscure" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Stripe Secret Key</label>
                     <backend_model>Magento\Config\Model\Config\Backend\Encrypted</backend_model>
-                    <comment><![CDATA[Your Stripe secret key (sk_live_... or sk_test_...)]]></comment>
+                    <comment><![CDATA[<code>sk_live_...</code> or <code>sk_test_...</code>; a restricted key with write access to PaymentIntents and Refunds is enough.]]></comment>
                     <depends>
                         <field id="active">1</field>
                     </depends>
                 </field>
 
-                <field id="test_mode" translate="label comment" type="select" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">
-                    <label>Test Mode</label>
-                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
-                    <comment>Use Stripe test environment (requires test API keys)</comment>
+                <field id="account_id" translate="label comment" type="text" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Stripe Account ID</label>
+                    <comment><![CDATA[<code>acct_...</code>. Sent to agents as <code>merchant_id</code>, so the payment token is issued for your account.]]></comment>
+                    <depends>
+                        <field id="active">1</field>
+                    </depends>
+                </field>
+
+                <field id="brands" translate="label comment" type="text" sortOrder="40" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Accepted Card Brands</label>
+                    <comment>Comma separated, for example: visa,mastercard,amex</comment>
+                    <depends>
+                        <field id="active">1</field>
+                    </depends>
+                </field>
+
+                <field id="api_version" translate="label comment" type="text" sortOrder="50" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Stripe API Version</label>
+                    <comment><![CDATA[Sent as <code>Stripe-Version</code>. Shared Payment Tokens need a version that supports them.]]></comment>
                     <depends>
                         <field id="active">1</field>
                     </depends>

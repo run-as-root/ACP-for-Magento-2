@@ -15,19 +15,60 @@
             "created_at": true,
             "updated_at": true,
             "completed_at": true,
-            "canceled_at": true
+            "canceled_at": true,
+            "store_id": true,
+            "session_data": true,
+            "last_webhook_hash": true,
+            "expires_at": true
         },
         "index": {
             "ACP_CHECKOUT_SESSION_STATUS": true,
             "ACP_CHECKOUT_SESSION_QUOTE_ID": true,
             "ACP_CHECKOUT_SESSION_ORDER_ID": true,
-            "ACP_CHECKOUT_SESSION_CREATED_AT": true
+            "ACP_CHECKOUT_SESSION_CREATED_AT": true,
+            "ACP_CHECKOUT_SESSION_UPDATED_AT": true
         },
         "constraint": {
             "PRIMARY": true,
             "ACP_CHECKOUT_SESSION_CHECKOUT_SESSION_ID": true,
             "ACP_CHECKOUT_SESSION_QUOTE_ID_QUOTE_ENTITY_ID": true,
             "ACP_CHECKOUT_SESSION_ORDER_ID_SALES_ORDER_ENTITY_ID": true
+        }
+    },
+    "acp_idempotency_key": {
+        "column": {
+            "key_hash": true,
+            "request_hash": true,
+            "http_status": true,
+            "response": true,
+            "created_at": true
+        },
+        "index": {
+            "ACP_IDEMPOTENCY_KEY_CREATED_AT": true
+        },
+        "constraint": {
+            "PRIMARY": true
+        }
+    },
+    "acp_webhook_event": {
+        "column": {
+            "event_id": true,
+            "store_id": true,
+            "order_id": true,
+            "event_type": true,
+            "status": true,
+            "attempts": true,
+            "last_error": true,
+            "created_at": true,
+            "next_attempt_at": true,
+            "sent_at": true
+        },
+        "index": {
+            "ACP_WEBHOOK_EVENT_STATUS_NEXT_ATTEMPT_AT": true,
+            "ACP_WEBHOOK_EVENT_ORDER_ID": true
+        },
+        "constraint": {
+            "PRIMARY": true
         }
     }
 }
