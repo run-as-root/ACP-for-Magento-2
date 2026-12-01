@@ -17,6 +17,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RunAsRoot\AgenticCommerceProtocol\Controller\Api\Endpoint;
 use RunAsRoot\AgenticCommerceProtocol\Controller\Discovery\Index as Discovery;
+use RunAsRoot\AgenticCommerceProtocol\Controller\Mcp\Index as Mcp;
 use RunAsRoot\AgenticCommerceProtocol\Controller\Router;
 
 final class RouterTest extends TestCase
@@ -47,6 +48,16 @@ final class RouterTest extends TestCase
             'complete' => ['/acp/checkout_sessions/cs_abc123/complete', 'cs_abc123', 'complete'],
             'cancel' => ['/acp/checkout_sessions/cs_abc123/cancel', 'cs_abc123', 'cancel'],
         ];
+    }
+
+    public function test_mcp_endpoint(): void
+    {
+        $params = [];
+        $factory = $this->createMock(ActionFactory::class);
+        $factory->expects($this->once())->method('create')->with(Mcp::class)
+            ->willReturn($this->createMock(ActionInterface::class));
+
+        $this->assertNotNull((new Router($factory))->match($this->createRequest('/acp/mcp', $params)));
     }
 
     public function test_discovery_document(): void
