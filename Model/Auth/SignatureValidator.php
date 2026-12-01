@@ -20,8 +20,8 @@ use RunAsRoot\AgenticCommerceProtocol\Logger\Logger;
  */
 class SignatureValidator
 {
-    private const CONFIG_PATH_SIGNATURE_SECRET = 'agentic_commerce/security/signature_secret';
-    private const CONFIG_PATH_SIGNATURE_ENABLED = 'agentic_commerce/security/signature_validation_enabled';
+    private const CONFIG_PATH_SIGNATURE_SECRET = 'acp/security/signature_secret';
+    private const CONFIG_PATH_SIGNATURE_ENABLED = 'acp/security/signature_validation_enabled';
 
     public function __construct(
         private readonly ScopeConfigInterface $scopeConfig,
@@ -33,14 +33,19 @@ class SignatureValidator
     /**
      * Validate request signature
      *
-     * @param string $signature
+     * @param string|null $signature
      * @throws AuthenticationException
      */
-    public function validate(string $signature): void
+    public function validate(?string $signature): void
     {
         // Check if signature validation is enabled
         if (!$this->isEnabled()) {
             return;
+        }
+
+        if ($signature === null || $signature === '') {
+            $this->logger->error('Signature header missing');
+            throw new AuthenticationException(__('Missing required header: %1', 'Signature'));
         }
 
         $secret = $this->getSecret();
@@ -97,7 +102,7 @@ class SignatureValidator
      */
     private function isEnabled(): bool
     {
-        return (bool)$this->scopeConfig->getValue(
+        return $this->scopeConfig->isSetFlag(
             self::CONFIG_PATH_SIGNATURE_ENABLED,
             \Magento\Store\Model\ScopeInterface::SCOPE_STORE
         );

@@ -20,7 +20,7 @@ use RunAsRoot\AgenticCommerceProtocol\Logger\Logger;
  */
 class TimestampValidator
 {
-    private const CONFIG_PATH_TOLERANCE = 'agentic_commerce/security/timestamp_tolerance';
+    private const CONFIG_PATH_TOLERANCE = 'acp/security/timestamp_tolerance';
     private const DEFAULT_TOLERANCE = 300; // 5 minutes
 
     public function __construct(

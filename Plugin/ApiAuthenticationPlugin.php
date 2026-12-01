@@ -80,11 +80,8 @@ class ApiAuthenticationPlugin
         $timestamp = $this->headerValidator->getTimestamp();
         $this->timestampValidator->validate($timestamp);
 
-        // 5. Validate signature (if provided)
-        $signature = $this->headerValidator->getSignature();
-        if ($signature) {
-            $this->signatureValidator->validate($signature);
-        }
+        // 5. Validate signature (a missing signature is rejected when validation is enabled)
+        $this->signatureValidator->validate($this->headerValidator->getSignature());
 
         // 6. Log request ID for tracking
         $requestId = $this->headerValidator->getRequestId();

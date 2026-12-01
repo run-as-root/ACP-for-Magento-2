@@ -119,7 +119,7 @@ class ErrorResponseBuilder
      */
     private function isDevMode(): bool
     {
-        // Simple check - in production this would use app state
-        return true; // Always include debug info for now
+        // Never expose file names and line numbers in API responses
+        return false;
     }
 }
