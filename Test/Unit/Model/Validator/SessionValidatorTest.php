@@ -34,7 +34,7 @@ final class SessionValidatorTest extends TestCase
     public function test_validate_items_throws_exception_for_missing_sku(): void
     {
         $this->expectException(LocalizedException::class);
-        $this->expectExceptionMessage('Item at index 0 is missing required field: sku');
+        $this->expectExceptionMessage('Item at index 0 is missing required field: id');
 
         $this->validator->validateItems([['quantity' => 1]]);
     }

@@ -13,10 +13,13 @@ namespace RunAsRoot\AgenticCommerceProtocol\Test\Unit\Model\Response;
 use Magento\Quote\Model\Quote;
 use Magento\Quote\Model\Quote\Address;
 use PHPUnit\Framework\TestCase;
+use RunAsRoot\AgenticCommerceProtocol\Test\Unit\StubsMagicMethods;
 use RunAsRoot\AgenticCommerceProtocol\Model\Response\TotalDetailsBuilder;
 
 final class TotalDetailsBuilderTest extends TestCase
 {
+    use StubsMagicMethods;
+
     private TotalDetailsBuilder $totalDetailsBuilder;
 
     protected function setUp(): void
@@ -27,16 +30,16 @@ final class TotalDetailsBuilderTest extends TestCase
     public function test_build_converts_all_amounts_to_cents(): void
     {
         $shippingAddress = $this->createMock(Address::class);
-        $shippingAddress->method('getShippingAmount')->willReturn(10.00); // $10.00 shipping
-        $shippingAddress->method('getTaxAmount')->willReturn(8.75); // $8.75 tax
+        $this->stub($shippingAddress, 'getShippingAmount', 10.00); // $10.00 shipping
+        $this->stub($shippingAddress, 'getTaxAmount', 8.75); // $8.75 tax
 
         $quote = $this->createMock(Quote::class);
-        $quote->method('getQuoteCurrencyCode')->willReturn('USD');
-        $quote->method('getTotalsCollectedFlag')->willReturn(true);
-        $quote->method('getSubtotal')->willReturn(100.00); // $100 subtotal
-        $quote->method('getSubtotalWithDiscount')->willReturn(90.00); // $10 discount
-        $quote->method('getGrandTotal')->willReturn(108.75); // $108.75 total
-        $quote->method('getShippingAddress')->willReturn($shippingAddress);
+        $this->stub($quote, 'getQuoteCurrencyCode', 'USD');
+        $this->stub($quote, 'getTotalsCollectedFlag', true);
+        $this->stub($quote, 'getSubtotal', 100.00); // $100 subtotal
+        $this->stub($quote, 'getSubtotalWithDiscount', 90.00); // $10 discount
+        $this->stub($quote, 'getGrandTotal', 108.75); // $108.75 total
+        $this->stub($quote, 'getShippingAddress', $shippingAddress);
 
         $result = $this->totalDetailsBuilder->build($quote);
 
@@ -58,16 +61,16 @@ final class TotalDetailsBuilderTest extends TestCase
     public function test_build_includes_all_required_fields(): void
     {
         $shippingAddress = $this->createMock(Address::class);
-        $shippingAddress->method('getShippingAmount')->willReturn(5.00);
-        $shippingAddress->method('getTaxAmount')->willReturn(0.00);
+        $this->stub($shippingAddress, 'getShippingAmount', 5.00);
+        $this->stub($shippingAddress, 'getTaxAmount', 0.00);
 
         $quote = $this->createMock(Quote::class);
-        $quote->method('getQuoteCurrencyCode')->willReturn('EUR');
-        $quote->method('getTotalsCollectedFlag')->willReturn(true);
-        $quote->method('getSubtotal')->willReturn(50.00);
-        $quote->method('getSubtotalWithDiscount')->willReturn(50.00);
-        $quote->method('getGrandTotal')->willReturn(55.00);
-        $quote->method('getShippingAddress')->willReturn($shippingAddress);
+        $this->stub($quote, 'getQuoteCurrencyCode', 'EUR');
+        $this->stub($quote, 'getTotalsCollectedFlag', true);
+        $this->stub($quote, 'getSubtotal', 50.00);
+        $this->stub($quote, 'getSubtotalWithDiscount', 50.00);
+        $this->stub($quote, 'getGrandTotal', 55.00);
+        $this->stub($quote, 'getShippingAddress', $shippingAddress);
 
         $result = $this->totalDetailsBuilder->build($quote);
 
@@ -86,16 +89,16 @@ final class TotalDetailsBuilderTest extends TestCase
     public function test_build_handles_zero_discount(): void
     {
         $shippingAddress = $this->createMock(Address::class);
-        $shippingAddress->method('getShippingAmount')->willReturn(0.00);
-        $shippingAddress->method('getTaxAmount')->willReturn(0.00);
+        $this->stub($shippingAddress, 'getShippingAmount', 0.00);
+        $this->stub($shippingAddress, 'getTaxAmount', 0.00);
 
         $quote = $this->createMock(Quote::class);
-        $quote->method('getQuoteCurrencyCode')->willReturn('USD');
-        $quote->method('getTotalsCollectedFlag')->willReturn(true);
-        $quote->method('getSubtotal')->willReturn(100.00);
-        $quote->method('getSubtotalWithDiscount')->willReturn(100.00); // No discount
-        $quote->method('getGrandTotal')->willReturn(100.00);
-        $quote->method('getShippingAddress')->willReturn($shippingAddress);
+        $this->stub($quote, 'getQuoteCurrencyCode', 'USD');
+        $this->stub($quote, 'getTotalsCollectedFlag', true);
+        $this->stub($quote, 'getSubtotal', 100.00);
+        $this->stub($quote, 'getSubtotalWithDiscount', 100.00); // No discount
+        $this->stub($quote, 'getGrandTotal', 100.00);
+        $this->stub($quote, 'getShippingAddress', $shippingAddress);
 
         $result = $this->totalDetailsBuilder->build($quote);
 
@@ -105,12 +108,12 @@ final class TotalDetailsBuilderTest extends TestCase
     public function test_build_handles_no_shipping_address(): void
     {
         $quote = $this->createMock(Quote::class);
-        $quote->method('getQuoteCurrencyCode')->willReturn('USD');
-        $quote->method('getTotalsCollectedFlag')->willReturn(true);
-        $quote->method('getSubtotal')->willReturn(50.00);
-        $quote->method('getSubtotalWithDiscount')->willReturn(50.00);
-        $quote->method('getGrandTotal')->willReturn(50.00);
-        $quote->method('getShippingAddress')->willReturn(null);
+        $this->stub($quote, 'getQuoteCurrencyCode', 'USD');
+        $this->stub($quote, 'getTotalsCollectedFlag', true);
+        $this->stub($quote, 'getSubtotal', 50.00);
+        $this->stub($quote, 'getSubtotalWithDiscount', 50.00);
+        $this->stub($quote, 'getGrandTotal', 50.00);
+        $this->stub($quote, 'getShippingAddress', null);
 
         $result = $this->totalDetailsBuilder->build($quote);
 

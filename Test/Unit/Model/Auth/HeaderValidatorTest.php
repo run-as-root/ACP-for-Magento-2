@@ -10,6 +10,7 @@ declare(strict_types=1);
 
 namespace RunAsRoot\AgenticCommerceProtocol\Test\Unit\Model\Auth;
 
+use Magento\Framework\App\Request\Http;
 use Magento\Framework\App\RequestInterface;
 use Magento\Framework\Exception\AuthenticationException;
 use PHPUnit\Framework\TestCase;
@@ -24,7 +25,7 @@ final class HeaderValidatorTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->request = $this->createMock(RequestInterface::class);
+        $this->request = $this->createMock(Http::class);
         $this->logger = $this->createMock(Logger::class);
 
         $this->headerValidator = new HeaderValidator(
@@ -35,11 +36,9 @@ final class HeaderValidatorTest extends TestCase
 
     public function test_validate_throws_exception_when_idempotency_key_missing(): void
     {
-        $this->request->method('getHeader')->willReturnMap([
-            ['Idempotency-Key', null],
-            ['Request-Id', 'req-123'],
-            ['Timestamp', '1696348800'],
-        ]);
+        $this->request->method('getHeader')->willReturnCallback(
+            static fn (string $name) => ['Idempotency-Key' => null, 'Request-Id' => 'req-123', 'Timestamp' => '1696348800'][$name] ?? null
+        );
 
         $this->expectException(AuthenticationException::class);
         $this->expectExceptionMessageMatches('/Idempotency-Key/');
@@ -49,11 +48,9 @@ final class HeaderValidatorTest extends TestCase
 
     public function test_validate_throws_exception_when_request_id_missing(): void
     {
-        $this->request->method('getHeader')->willReturnMap([
-            ['Idempotency-Key', 'idem-key-123'],
-            ['Request-Id', null],
-            ['Timestamp', '1696348800'],
-        ]);
+        $this->request->method('getHeader')->willReturnCallback(
+            static fn (string $name) => ['Idempotency-Key' => 'idem-key-123', 'Request-Id' => null, 'Timestamp' => '1696348800'][$name] ?? null
+        );
 
         $this->expectException(AuthenticationException::class);
         $this->expectExceptionMessageMatches('/Request-Id/');
@@ -63,11 +60,9 @@ final class HeaderValidatorTest extends TestCase
 
     public function test_validate_throws_exception_when_timestamp_missing(): void
     {
-        $this->request->method('getHeader')->willReturnMap([
-            ['Idempotency-Key', 'idem-key-123'],
-            ['Request-Id', 'req-123'],
-            ['Timestamp', null],
-        ]);
+        $this->request->method('getHeader')->willReturnCallback(
+            static fn (string $name) => ['Idempotency-Key' => 'idem-key-123', 'Request-Id' => 'req-123', 'Timestamp' => null][$name] ?? null
+        );
 
         $this->expectException(AuthenticationException::class);
         $this->expectExceptionMessageMatches('/Timestamp/');
@@ -77,13 +72,9 @@ final class HeaderValidatorTest extends TestCase
 
     public function test_validate_returns_headers_when_all_required_present(): void
     {
-        $this->request->method('getHeader')->willReturnMap([
-            ['Idempotency-Key', 'idem-key-abc123'],
-            ['Request-Id', 'req-xyz789'],
-            ['Timestamp', '1696348800'],
-            ['Signature', null],
-            ['API-Version', null],
-        ]);
+        $this->request->method('getHeader')->willReturnCallback(
+            static fn (string $name) => ['Idempotency-Key' => 'idem-key-abc123', 'Request-Id' => 'req-xyz789', 'Timestamp' => '1696348800', 'Signature' => null, 'API-Version' => null][$name] ?? null
+        );
 
         $result = $this->headerValidator->validate();
 
@@ -115,13 +106,9 @@ final class HeaderValidatorTest extends TestCase
 
     public function test_validate_includes_optional_headers_when_present(): void
     {
-        $this->request->method('getHeader')->willReturnMap([
-            ['Idempotency-Key', 'idem-123'],
-            ['Request-Id', 'req-123'],
-            ['Timestamp', '1696348800'],
-            ['Signature', 'hmac-signature-here'],
-            ['API-Version', 'v1'],
-        ]);
+        $this->request->method('getHeader')->willReturnCallback(
+            static fn (string $name) => ['Idempotency-Key' => 'idem-123', 'Request-Id' => 'req-123', 'Timestamp' => '1696348800', 'Signature' => 'hmac-signature-here', 'API-Version' => 'v1'][$name] ?? null
+        );
 
         $result = $this->headerValidator->validate();
 

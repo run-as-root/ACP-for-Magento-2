@@ -13,10 +13,13 @@ namespace RunAsRoot\AgenticCommerceProtocol\Test\Unit\Model\Response;
 use Magento\Quote\Model\Quote;
 use Magento\Quote\Model\Quote\Item as QuoteItem;
 use PHPUnit\Framework\TestCase;
+use RunAsRoot\AgenticCommerceProtocol\Test\Unit\StubsMagicMethods;
 use RunAsRoot\AgenticCommerceProtocol\Model\Response\LineItemBuilder;
 
 final class LineItemBuilderTest extends TestCase
 {
+    use StubsMagicMethods;
+
     private LineItemBuilder $lineItemBuilder;
 
     protected function setUp(): void
@@ -27,19 +30,19 @@ final class LineItemBuilderTest extends TestCase
     public function test_build_converts_dollars_to_cents(): void
     {
         $quote = $this->createMock(Quote::class);
-        $quote->method('getQuoteCurrencyCode')->willReturn('USD');
+        $this->stub($quote, 'getQuoteCurrencyCode', 'USD');
 
         $item = $this->createMock(QuoteItem::class);
-        $item->method('getId')->willReturn(123);
-        $item->method('getName')->willReturn('Test Product');
-        $item->method('getSku')->willReturn('TEST-SKU');
-        $item->method('getQty')->willReturn(2);
-        $item->method('getPrice')->willReturn(50.00); // $50.00
-        $item->method('getDiscountAmount')->willReturn(5.00); // $5.00 discount
-        $item->method('getTaxAmount')->willReturn(8.50); // $8.50 tax
-        $item->method('getRowTotalInclTax')->willReturn(103.50); // $103.50 total
+        $this->stub($item, 'getId', 123);
+        $this->stub($item, 'getName', 'Test Product');
+        $this->stub($item, 'getSku', 'TEST-SKU');
+        $this->stub($item, 'getQty', 2);
+        $this->stub($item, 'getPrice', 50.00); // $50.00
+        $this->stub($item, 'getDiscountAmount', 5.00); // $5.00 discount
+        $this->stub($item, 'getTaxAmount', 8.50); // $8.50 tax
+        $this->stub($item, 'getRowTotalInclTax', 103.50); // $103.50 total
 
-        $quote->method('getAllVisibleItems')->willReturn([$item]);
+        $this->stub($quote, 'getAllVisibleItems', [$item]);
 
         $result = $this->lineItemBuilder->build($quote);
 
@@ -62,19 +65,19 @@ final class LineItemBuilderTest extends TestCase
     public function test_build_includes_all_required_fields(): void
     {
         $quote = $this->createMock(Quote::class);
-        $quote->method('getQuoteCurrencyCode')->willReturn('EUR');
+        $this->stub($quote, 'getQuoteCurrencyCode', 'EUR');
 
         $item = $this->createMock(QuoteItem::class);
-        $item->method('getId')->willReturn(456);
-        $item->method('getName')->willReturn('Another Product');
-        $item->method('getSku')->willReturn('SKU-789');
-        $item->method('getQty')->willReturn(1);
-        $item->method('getPrice')->willReturn(25.99);
-        $item->method('getDiscountAmount')->willReturn(0.00);
-        $item->method('getTaxAmount')->willReturn(5.20);
-        $item->method('getRowTotalInclTax')->willReturn(31.19);
+        $this->stub($item, 'getId', 456);
+        $this->stub($item, 'getName', 'Another Product');
+        $this->stub($item, 'getSku', 'SKU-789');
+        $this->stub($item, 'getQty', 1);
+        $this->stub($item, 'getPrice', 25.99);
+        $this->stub($item, 'getDiscountAmount', 0.00);
+        $this->stub($item, 'getTaxAmount', 5.20);
+        $this->stub($item, 'getRowTotalInclTax', 31.19);
 
-        $quote->method('getAllVisibleItems')->willReturn([$item]);
+        $this->stub($quote, 'getAllVisibleItems', [$item]);
 
         $result = $this->lineItemBuilder->build($quote);
         $lineItem = $result[0];
@@ -98,19 +101,19 @@ final class LineItemBuilderTest extends TestCase
     public function test_build_generates_stable_item_ids(): void
     {
         $quote = $this->createMock(Quote::class);
-        $quote->method('getQuoteCurrencyCode')->willReturn('USD');
+        $this->stub($quote, 'getQuoteCurrencyCode', 'USD');
 
         $item1 = $this->createMock(QuoteItem::class);
-        $item1->method('getId')->willReturn(789);
-        $item1->method('getName')->willReturn('Product 1');
-        $item1->method('getSku')->willReturn('SKU-1');
-        $item1->method('getQty')->willReturn(1);
-        $item1->method('getPrice')->willReturn(10.00);
-        $item1->method('getDiscountAmount')->willReturn(0.00);
-        $item1->method('getTaxAmount')->willReturn(0.00);
-        $item1->method('getRowTotalInclTax')->willReturn(10.00);
+        $this->stub($item1, 'getId', 789);
+        $this->stub($item1, 'getName', 'Product 1');
+        $this->stub($item1, 'getSku', 'SKU-1');
+        $this->stub($item1, 'getQty', 1);
+        $this->stub($item1, 'getPrice', 10.00);
+        $this->stub($item1, 'getDiscountAmount', 0.00);
+        $this->stub($item1, 'getTaxAmount', 0.00);
+        $this->stub($item1, 'getRowTotalInclTax', 10.00);
 
-        $quote->method('getAllVisibleItems')->willReturn([$item1]);
+        $this->stub($quote, 'getAllVisibleItems', [$item1]);
 
         $result = $this->lineItemBuilder->build($quote);
 
@@ -121,29 +124,29 @@ final class LineItemBuilderTest extends TestCase
     public function test_build_handles_multiple_items(): void
     {
         $quote = $this->createMock(Quote::class);
-        $quote->method('getQuoteCurrencyCode')->willReturn('USD');
+        $this->stub($quote, 'getQuoteCurrencyCode', 'USD');
 
         $item1 = $this->createMock(QuoteItem::class);
-        $item1->method('getId')->willReturn(1);
-        $item1->method('getName')->willReturn('Product 1');
-        $item1->method('getSku')->willReturn('SKU-1');
-        $item1->method('getQty')->willReturn(1);
-        $item1->method('getPrice')->willReturn(10.00);
-        $item1->method('getDiscountAmount')->willReturn(0.00);
-        $item1->method('getTaxAmount')->willReturn(0.00);
-        $item1->method('getRowTotalInclTax')->willReturn(10.00);
+        $this->stub($item1, 'getId', 1);
+        $this->stub($item1, 'getName', 'Product 1');
+        $this->stub($item1, 'getSku', 'SKU-1');
+        $this->stub($item1, 'getQty', 1);
+        $this->stub($item1, 'getPrice', 10.00);
+        $this->stub($item1, 'getDiscountAmount', 0.00);
+        $this->stub($item1, 'getTaxAmount', 0.00);
+        $this->stub($item1, 'getRowTotalInclTax', 10.00);
 
         $item2 = $this->createMock(QuoteItem::class);
-        $item2->method('getId')->willReturn(2);
-        $item2->method('getName')->willReturn('Product 2');
-        $item2->method('getSku')->willReturn('SKU-2');
-        $item2->method('getQty')->willReturn(3);
-        $item2->method('getPrice')->willReturn(20.00);
-        $item2->method('getDiscountAmount')->willReturn(5.00);
-        $item2->method('getTaxAmount')->willReturn(3.50);
-        $item2->method('getRowTotalInclTax')->willReturn(58.50);
+        $this->stub($item2, 'getId', 2);
+        $this->stub($item2, 'getName', 'Product 2');
+        $this->stub($item2, 'getSku', 'SKU-2');
+        $this->stub($item2, 'getQty', 3);
+        $this->stub($item2, 'getPrice', 20.00);
+        $this->stub($item2, 'getDiscountAmount', 5.00);
+        $this->stub($item2, 'getTaxAmount', 3.50);
+        $this->stub($item2, 'getRowTotalInclTax', 58.50);
 
-        $quote->method('getAllVisibleItems')->willReturn([$item1, $item2]);
+        $this->stub($quote, 'getAllVisibleItems', [$item1, $item2]);
 
         $result = $this->lineItemBuilder->build($quote);
 
@@ -157,19 +160,19 @@ final class LineItemBuilderTest extends TestCase
     public function test_build_rounds_correctly_to_nearest_cent(): void
     {
         $quote = $this->createMock(Quote::class);
-        $quote->method('getQuoteCurrencyCode')->willReturn('USD');
+        $this->stub($quote, 'getQuoteCurrencyCode', 'USD');
 
         $item = $this->createMock(QuoteItem::class);
-        $item->method('getId')->willReturn(1);
-        $item->method('getName')->willReturn('Fractional Product');
-        $item->method('getSku')->willReturn('FRAC-SKU');
-        $item->method('getQty')->willReturn(3);
-        $item->method('getPrice')->willReturn(33.333); // $33.333 each
-        $item->method('getDiscountAmount')->willReturn(0.00);
-        $item->method('getTaxAmount')->willReturn(2.225); // $2.225
-        $item->method('getRowTotalInclTax')->willReturn(102.225);
+        $this->stub($item, 'getId', 1);
+        $this->stub($item, 'getName', 'Fractional Product');
+        $this->stub($item, 'getSku', 'FRAC-SKU');
+        $this->stub($item, 'getQty', 3);
+        $this->stub($item, 'getPrice', 33.333); // $33.333 each
+        $this->stub($item, 'getDiscountAmount', 0.00);
+        $this->stub($item, 'getTaxAmount', 2.225); // $2.225
+        $this->stub($item, 'getRowTotalInclTax', 102.225);
 
-        $quote->method('getAllVisibleItems')->willReturn([$item]);
+        $this->stub($quote, 'getAllVisibleItems', [$item]);
 
         $result = $this->lineItemBuilder->build($quote);
 
