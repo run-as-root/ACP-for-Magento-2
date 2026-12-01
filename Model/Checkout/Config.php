@@ -37,6 +37,11 @@ class Config
         return $this->isSetFlag('acp/general/enabled', $storeId);
     }
 
+    public function isMcpEnabled(int $storeId): bool
+    {
+        return $this->isEnabled($storeId) && $this->isSetFlag('acp/general/mcp_enabled', $storeId);
+    }
+
     public function getApiKey(int $storeId): ?string
     {
         return $this->getValue('acp/general/api_key', $storeId);

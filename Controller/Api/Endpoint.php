@@ -20,10 +20,9 @@ use Magento\Store\Model\StoreManagerInterface;
 use Psr\Log\LoggerInterface;
 use RunAsRoot\AgenticCommerceProtocol\Model\Api\ApiException;
 use RunAsRoot\AgenticCommerceProtocol\Model\Api\Authenticator;
-use RunAsRoot\AgenticCommerceProtocol\Model\Api\CanonicalJson;
-use RunAsRoot\AgenticCommerceProtocol\Model\Api\Idempotency;
+use RunAsRoot\AgenticCommerceProtocol\Model\Api\Dispatcher;
+use RunAsRoot\AgenticCommerceProtocol\Model\Api\Result;
 use RunAsRoot\AgenticCommerceProtocol\Model\Checkout\Config;
-use RunAsRoot\AgenticCommerceProtocol\Model\Checkout\SessionService;
 
 /**
  * The Agentic Checkout REST API: one action for all checkout session operations.
@@ -35,18 +34,13 @@ class Endpoint implements ActionInterface, CsrfAwareActionInterface
     public const PARAM_SESSION_ID = 'acp_session_id';
     public const PARAM_ACTION = 'acp_action';
 
-    private const JSON_FLAGS = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
-    private const MAX_IDEMPOTENCY_KEY_LENGTH = 255;
-
     public function __construct(
         private readonly RequestInterface $request,
         private readonly RawFactory $rawFactory,
         private readonly StoreManagerInterface $storeManager,
         private readonly Config $config,
         private readonly Authenticator $authenticator,
-        private readonly Idempotency $idempotency,
-        private readonly CanonicalJson $canonicalJson,
-        private readonly SessionService $sessionService,
+        private readonly Dispatcher $dispatcher,
         private readonly LoggerInterface $logger
     ) {
     }
@@ -54,7 +48,6 @@ class Endpoint implements ActionInterface, CsrfAwareActionInterface
     public function execute(): ResultInterface
     {
         $headers = [];
-        $scope = null;
 
         try {
             $storeId = (int)$this->storeManager->getStore()->getId();
@@ -63,14 +56,20 @@ class Endpoint implements ActionInterface, CsrfAwareActionInterface
             }
 
             $identity = $this->authenticator->authenticate($this->request, $storeId);
-            $this->assertSupportedVersion();
+            $this->dispatcher->assertSupportedVersion(
+                (string)$this->request->getHeader('API-Version'),
+                'API-Version header'
+            );
 
             $sessionId = $this->request->getParam(self::PARAM_SESSION_ID);
             $action = $this->request->getParam(self::PARAM_ACTION);
             $method = strtoupper((string)$this->request->getMethod());
 
             if ($method === 'GET' && $sessionId !== null && $action === null) {
-                return $this->respond(200, $this->encode($this->sessionService->get($sessionId, $storeId)), $headers);
+                return $this->respondWith(
+                    $this->dispatcher->dispatch(Dispatcher::GET, $sessionId, [], $storeId, $identity, null),
+                    $headers
+                );
             }
             if ($method !== 'POST') {
                 throw new ApiException(405, 'method_not_allowed', 'Method not allowed.', null, 'invalid_request', [], [
@@ -79,7 +78,7 @@ class Endpoint implements ActionInterface, CsrfAwareActionInterface
             }
 
             $key = (string)$this->request->getHeader('Idempotency-Key');
-            if ($key === '' || strlen($key) > self::MAX_IDEMPOTENCY_KEY_LENGTH) {
+            if ($key === '' || strlen($key) > Dispatcher::MAX_IDEMPOTENCY_KEY_LENGTH) {
                 throw new ApiException(
                     400,
                     'idempotency_key_required',
@@ -88,40 +87,28 @@ class Endpoint implements ActionInterface, CsrfAwareActionInterface
             }
             $headers['Idempotency-Key'] = $key;
 
-            $body = $this->parseBody();
-            $endpoint = 'checkout_sessions/' . $sessionId . '/' . $action;
-            $scope = $this->idempotency->scope($identity . ':' . $storeId, $endpoint, $key);
-            $replay = $this->idempotency->begin($scope, $this->canonicalJson->hash($body));
-            if ($replay !== null) {
-                return $this->respond($replay['status'], $replay['body'], $headers + ['Idempotent-Replayed' => 'true']);
-            }
+            $operation = match (true) {
+                $sessionId === null => Dispatcher::CREATE,
+                $action === 'complete' => Dispatcher::COMPLETE,
+                $action === 'cancel' => Dispatcher::CANCEL,
+                default => Dispatcher::UPDATE,
+            };
 
-            [$status, $payload] = $this->dispatch($sessionId, $action, $body, $storeId);
-            $json = $this->encode($payload);
-            $this->idempotency->finish($scope, $status, $json);
-
-            return $this->respond($status, $json, $headers);
+            return $this->respondWith(
+                $this->dispatcher->dispatch($operation, $sessionId, $this->parseBody(), $storeId, $identity, $key),
+                $headers
+            );
         } catch (ApiException $exception) {
-            $json = $this->encode($exception->toArray());
-            if ($scope !== null && !str_starts_with($exception->getErrorCode(), 'idempotency_')) {
-                $this->idempotency->finish($scope, $exception->getHttpStatus(), $json);
-            }
-
-            return $this->respond($exception->getHttpStatus(), $json, $headers + $exception->getHeaders());
+            return $this->respond(
+                $exception->getHttpStatus(),
+                $this->dispatcher->encode($exception->toArray()),
+                $headers + $exception->getHeaders()
+            );
         } catch (\Throwable $exception) {
             $this->logger->critical('ACP: checkout request failed', ['exception' => $exception]);
-            if ($scope !== null) {
-                $this->idempotency->release($scope);
-            }
-            $error = new ApiException(
-                500,
-                'internal_error',
-                'The request could not be processed.',
-                null,
-                ApiException::TYPE_PROCESSING_ERROR
-            );
+            $error = $this->dispatcher->internalError();
 
-            return $this->respond(500, $this->encode($error->toArray()), $headers);
+            return $this->respond($error->status, $error->body, $headers);
         }
     }
 
@@ -133,42 +120,6 @@ class Endpoint implements ActionInterface, CsrfAwareActionInterface
     public function validateForCsrf(RequestInterface $request): ?bool
     {
         return true;
-    }
-
-    /**
-     * @param array<string, mixed> $body
-     * @return array{0: int, 1: array<string, mixed>}
-     */
-    private function dispatch(?string $sessionId, ?string $action, array $body, int $storeId): array
-    {
-        if ($sessionId === null) {
-            return [201, $this->sessionService->create($body, $storeId)];
-        }
-
-        return [200, match ($action) {
-            'complete' => $this->sessionService->complete($sessionId, $body, $storeId),
-            'cancel' => $this->sessionService->cancel($sessionId, $body, $storeId),
-            default => $this->sessionService->update($sessionId, $body, $storeId),
-        }];
-    }
-
-    private function assertSupportedVersion(): void
-    {
-        $version = (string)$this->request->getHeader('API-Version');
-        if (in_array($version, Config::SUPPORTED_VERSIONS, true)) {
-            return;
-        }
-
-        throw new ApiException(
-            400,
-            $version === '' ? 'missing_api_version' : 'unsupported_api_version',
-            $version === ''
-                ? 'API-Version header is required.'
-                : sprintf("API version '%s' is not supported", $version),
-            null,
-            ApiException::TYPE_INVALID_REQUEST,
-            ['supported_versions' => Config::SUPPORTED_VERSIONS]
-        );
     }
 
     /**
@@ -190,11 +141,16 @@ class Endpoint implements ActionInterface, CsrfAwareActionInterface
     }
 
     /**
-     * @param array<string, mixed> $payload
+     * @param array<string, string> $headers
      */
-    private function encode(array $payload): string
+    private function respondWith(Result $result, array $headers): ResultInterface
     {
-        return (string)json_encode($payload, self::JSON_FLAGS);
+        $headers += $result->headers;
+        if ($result->replayed) {
+            $headers['Idempotent-Replayed'] = 'true';
+        }
+
+        return $this->respond($result->status, $result->body, $headers);
     }
 
     /**

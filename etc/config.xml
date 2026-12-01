@@ -13,6 +13,7 @@
             <general>
                 <enabled>0</enabled>
                 <api_key backend_model="Magento\Config\Model\Config\Backend\Encrypted"/>
+                <mcp_enabled>1</mcp_enabled>
                 <session_lifetime_hours>24</session_lifetime_hours>
                 <session_retention_days>30</session_retention_days>
             </general>

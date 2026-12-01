@@ -16,14 +16,16 @@ use Magento\Framework\App\RequestInterface;
 use Magento\Framework\App\RouterInterface;
 use RunAsRoot\AgenticCommerceProtocol\Controller\Api\Endpoint;
 use RunAsRoot\AgenticCommerceProtocol\Controller\Discovery\Index as Discovery;
+use RunAsRoot\AgenticCommerceProtocol\Controller\Mcp\Index as Mcp;
 
 /**
  * Routes the protocol's REST paths, which do not fit Magento's module/controller/action scheme:
- *   acp/checkout_sessions[/{id}[/complete|/cancel]]  and  .well-known/acp.json
+ *   acp/checkout_sessions[/{id}[/complete|/cancel]],  acp/mcp  and  .well-known/acp.json
  */
 class Router implements RouterInterface
 {
     public const API_PATH = 'acp';
+    public const MCP_PATH = 'acp/mcp';
     private const SESSION_PATTERN = '#^acp/checkout_sessions(?:/([A-Za-z0-9_-]{1,64})(?:/(complete|cancel))?)?$#';
 
     public function __construct(
@@ -39,6 +41,12 @@ class Router implements RouterInterface
             $request->setModuleName('acp')->setControllerName('discovery')->setActionName('index');
 
             return $this->actionFactory->create(Discovery::class);
+        }
+
+        if ($path === self::MCP_PATH) {
+            $request->setModuleName('acp')->setControllerName('mcp')->setActionName('index');
+
+            return $this->actionFactory->create(Mcp::class);
         }
 
         if (preg_match(self::SESSION_PATTERN, $path, $matches) !== 1) {

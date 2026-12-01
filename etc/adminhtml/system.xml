@@ -36,6 +36,15 @@
                     </depends>
                 </field>
 
+                <field id="mcp_enabled" translate="label comment" type="select" sortOrder="25" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Enable MCP Endpoint</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment><![CDATA[Also serves the checkout operations as Model Context Protocol tools at <code>/acp/mcp</code>, with the same API key.]]></comment>
+                    <depends>
+                        <field id="enabled">1</field>
+                    </depends>
+                </field>
+
                 <field id="session_lifetime_hours" translate="label comment" type="text" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Session Lifetime (Hours)</label>
                     <comment>A checkout session that is not completed within this time expires.</comment>

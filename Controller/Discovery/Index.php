@@ -48,7 +48,7 @@ class Index implements HttpGetActionInterface
                 'supported_versions' => Config::SUPPORTED_VERSIONS,
             ],
             'api_base_url' => rtrim($store->getBaseUrl(UrlInterface::URL_TYPE_LINK), '/') . '/' . Router::API_PATH,
-            'transports' => ['rest'],
+            'transports' => $this->config->isMcpEnabled($storeId) ? ['rest', 'mcp'] : ['rest'],
             'capabilities' => [
                 'services' => ['checkout'],
                 'extensions' => [['name' => 'discount']],

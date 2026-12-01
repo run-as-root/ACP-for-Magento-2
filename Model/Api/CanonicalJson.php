@@ -18,9 +18,24 @@ class CanonicalJson
 {
     public function hash(mixed $value): string
     {
-        $json = json_encode($this->normalize($value), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        return hash('sha256', $this->json($value));
+    }
 
-        return hash('sha256', (string)$json);
+    /**
+     * The canonical JSON text. An empty array is written as an object, as request bodies are objects.
+     */
+    public function encode(mixed $value): string
+    {
+        if ($value === []) {
+            return '{}';
+        }
+
+        return $this->json($value);
+    }
+
+    private function json(mixed $value): string
+    {
+        return (string)json_encode($this->normalize($value), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
 
     private function normalize(mixed $value): mixed

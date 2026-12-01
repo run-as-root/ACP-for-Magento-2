@@ -30,6 +30,25 @@ class Authenticator
      */
     public function authenticate(RequestInterface $request, int $storeId): string
     {
+        $identity = $this->authenticateKey($request, $storeId);
+        $this->verifySignature(
+            (string)$request->getHeader('Signature'),
+            (string)$request->getHeader('Timestamp'),
+            (string)$request->getContent(),
+            $storeId
+        );
+
+        return $identity;
+    }
+
+    /**
+     * Checks the bearer API key only.
+     *
+     * @return string an identifier of the authenticated caller, safe to store
+     * @throws ApiException
+     */
+    public function authenticateKey(RequestInterface $request, int $storeId): string
+    {
         $apiKey = $this->config->getApiKey($storeId);
         if ($apiKey === null) {
             throw new ApiException(
@@ -56,16 +75,27 @@ class Authenticator
             );
         }
 
-        if ($this->config->isSignatureRequired($storeId)) {
-            $this->signatureVerifier->verify(
-                (string)$request->getHeader('Signature'),
-                (string)$request->getHeader('Timestamp'),
-                (string)$request->getContent(),
-                (string)$this->config->getSignatureSecret($storeId),
-                $this->config->getTimestampTolerance($storeId)
-            );
+        return substr(hash('sha256', $apiKey), 0, 16);
+    }
+
+    /**
+     * Checks a request signature when the store requires one.
+     *
+     * @param string $signed the signed content: the raw request body
+     * @throws ApiException
+     */
+    public function verifySignature(string $signature, string $timestamp, string $signed, int $storeId): void
+    {
+        if (!$this->config->isSignatureRequired($storeId)) {
+            return;
         }
 
-        return substr(hash('sha256', $apiKey), 0, 16);
+        $this->signatureVerifier->verify(
+            $signature,
+            $timestamp,
+            $signed,
+            (string)$this->config->getSignatureSecret($storeId),
+            $this->config->getTimestampTolerance($storeId)
+        );
     }
 }
