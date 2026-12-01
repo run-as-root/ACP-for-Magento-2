@@ -85,11 +85,12 @@ class QuoteManagement
      */
     private function addItemToQuote(Quote $quote, array $itemData): void
     {
-        if (!isset($itemData['sku'])) {
-            throw new LocalizedException(__('SKU is required for each item'));
+        // The protocol sends the feed's item_id as "id"; the feed uses the SKU for it
+        $sku = (string)($itemData['id'] ?? $itemData['sku'] ?? '');
+        if ($sku === '') {
+            throw new LocalizedException(__('An item ID is required for each item'));
         }
 
-        $sku = $itemData['sku'];
         $quantity = $itemData['quantity'] ?? 1;
 
         try {

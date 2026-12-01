@@ -27,15 +27,16 @@ class SessionValidator
         }
 
         foreach ($items as $index => $item) {
-            if (!isset($item['sku']) || empty($item['sku'])) {
+            $itemId = $item['id'] ?? $item['sku'] ?? null;
+            if (empty($itemId)) {
                 throw new LocalizedException(
-                    __('Item at index %1 is missing required field: sku', $index)
+                    __('Item at index %1 is missing required field: id', $index)
                 );
             }
 
             if (isset($item['quantity']) && $item['quantity'] <= 0) {
                 throw new LocalizedException(
-                    __('Item quantity must be greater than 0 for SKU: %1', $item['sku'])
+                    __('Item quantity must be greater than 0 for item: %1', $itemId)
                 );
             }
         }

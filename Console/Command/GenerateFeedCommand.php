@@ -10,8 +10,9 @@ declare(strict_types=1);
 
 namespace RunAsRoot\AgenticCommerceProtocol\Console\Command;
 
-use Magento\Framework\App\State;
 use Magento\Framework\Console\Cli;
+use Magento\Framework\Exception\NoSuchEntityException;
+use Magento\Store\Model\StoreManagerInterface;
 use RunAsRoot\AgenticCommerceProtocol\Model\Feed\Generator\StaticFeedGenerator;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -19,13 +20,13 @@ use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**
- * CLI command to generate static product feed
+ * CLI command to generate the product feed file of a store view
  */
 class GenerateFeedCommand extends Command
 {
     public function __construct(
         private readonly StaticFeedGenerator $feedGenerator,
-        private readonly State $appState,
+        private readonly StoreManagerInterface $storeManager,
         ?string $name = null
     ) {
         parent::__construct($name);
@@ -37,20 +38,18 @@ class GenerateFeedCommand extends Command
     protected function configure(): void
     {
         $this->setName('acp:feed:generate')
-            ->setDescription('Generate static ACP product feed')
+            ->setDescription('Generate the ACP product feed (JSON Lines) of a store view')
             ->addOption(
                 'store',
                 's',
-                InputOption::VALUE_OPTIONAL,
-                'Store ID (default: 0)',
-                0
+                InputOption::VALUE_REQUIRED,
+                'Store view ID or code (default: the default store view)'
             )
             ->addOption(
                 'output',
                 'o',
-                InputOption::VALUE_OPTIONAL,
-                'Output filename (default: feed.json)',
-                'feed.json'
+                InputOption::VALUE_REQUIRED,
+                'File name inside var/acp (default: feed-<store code>.jsonl)'
             );
     }
 
@@ -60,36 +59,37 @@ class GenerateFeedCommand extends Command
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         try {
-            // Set area code for Magento operations
-            $this->appState->setAreaCode(\Magento\Framework\App\Area::AREA_FRONTEND);
-        } catch (\Exception $e) {
-            // Area already set, continue
-        }
-
-        $storeId = (int)$input->getOption('store');
-        $filename = $input->getOption('output');
-
-        $output->writeln('<info>🚀 Generating ACP product feed...</info>');
-        $output->writeln('');
-
-        try {
-            $result = $this->feedGenerator->generate($storeId, $filename);
-
-            $output->writeln('<info>✓ Feed generated successfully!</info>');
-            $output->writeln('');
-            $output->writeln("  <comment>Products:</comment>    {$result['product_count']}");
-            $output->writeln("  <comment>File Size:</comment>   {$result['file_size']}");
-            $output->writeln("  <comment>Path:</comment>        {$result['path']}");
-            $output->writeln("  <comment>Generated:</comment>   {$result['generated_at']}");
-            $output->writeln('');
-
-            return Cli::RETURN_SUCCESS;
-        } catch (\Exception $e) {
-            $output->writeln('<error>✗ Error generating feed:</error>');
-            $output->writeln("<error>  {$e->getMessage()}</error>");
-            $output->writeln('');
-
+            $storeId = $this->resolveStoreId($input->getOption('store'));
+            $result = $this->feedGenerator->generate($storeId, $input->getOption('output'));
+        } catch (\Throwable $e) {
+            $output->writeln('<error>Error generating feed: ' . $e->getMessage() . '</error>');
             return Cli::RETURN_FAILURE;
         }
+
+        $output->writeln('<info>Feed generated.</info>');
+        $output->writeln("  <comment>Rows:</comment>       {$result['product_count']}");
+        $output->writeln("  <comment>File size:</comment>  {$result['file_size']}");
+        $output->writeln("  <comment>Path:</comment>       {$result['path']}");
+        foreach ($result['skipped'] as $reason => $count) {
+            $output->writeln("  <comment>Skipped:</comment>    {$count} ({$reason})");
+        }
+
+        return Cli::RETURN_SUCCESS;
+    }
+
+    /**
+     * @throws NoSuchEntityException
+     */
+    private function resolveStoreId(?string $store): int
+    {
+        if ($store === null || $store === '') {
+            $defaultStore = $this->storeManager->getDefaultStoreView();
+            if ($defaultStore === null) {
+                throw new NoSuchEntityException(__('There is no default store view.'));
+            }
+            return (int)$defaultStore->getId();
+        }
+
+        return (int)$this->storeManager->getStore($store)->getId();
     }
 }

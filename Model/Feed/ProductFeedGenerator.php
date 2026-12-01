@@ -10,391 +10,326 @@ declare(strict_types=1);
 
 namespace RunAsRoot\AgenticCommerceProtocol\Model\Feed;
 
-use Magento\Catalog\Api\Data\ProductInterface;
-use Magento\Catalog\Api\ProductRepositoryInterface;
+use Magento\Catalog\Model\Product;
 use Magento\Catalog\Model\Product\Attribute\Source\Status;
-use Magento\Catalog\Model\Product\Gallery\ReadHandler as GalleryReadHandler;
+use Magento\Catalog\Model\Product\Visibility;
+use Magento\Catalog\Model\ResourceModel\Product\Collection;
 use Magento\Catalog\Model\ResourceModel\Product\CollectionFactory;
-use Magento\CatalogInventory\Api\StockRegistryInterface;
+use Magento\CatalogInventory\Helper\Stock as StockHelper;
 use Magento\ConfigurableProduct\Model\Product\Type\Configurable;
-use Magento\Framework\App\CacheInterface;
-use Magento\Framework\App\Config\ScopeConfigInterface;
-use Magento\Framework\Serialize\SerializerInterface;
-use Magento\Framework\UrlInterface;
-use Magento\Store\Model\StoreManagerInterface;
+use Magento\Eav\Model\Config as EavConfig;
+use Magento\Framework\App\Area;
+use Magento\Framework\App\State;
+use Magento\Framework\Exception\LocalizedException;
+use Magento\Store\Model\App\Emulation;
+use RunAsRoot\AgenticCommerceProtocol\Exception\RowSkippedException;
+use RunAsRoot\AgenticCommerceProtocol\Model\Feed\Data\FeedContext;
+use RunAsRoot\AgenticCommerceProtocol\Model\Feed\Data\FeedResult;
+use RunAsRoot\AgenticCommerceProtocol\Model\Feed\Provider\ReviewSummaryProvider;
 
 /**
- * Generates product feed for ChatGPT discovery
+ * Generates the product feed for ChatGPT: one row per purchasable item or variant.
+ *
+ * @see https://developers.openai.com/commerce/specs/file-upload/products
  */
 class ProductFeedGenerator
 {
-    private const CONFIG_PATH_MAX_PRODUCTS = 'acp/product_feed/max_products';
-    private const CONFIG_PATH_CATEGORIES = 'acp/product_feed/categories';
-    private const CACHE_TAG = 'acp_product_feed';
-    private const CACHE_LIFETIME = 3600; // 1 hour
+    private const BATCH_SIZE = 200;
+    private const TYPE_GROUPED = 'grouped';
+    private const BASE_ATTRIBUTES = [
+        'name',
+        'description',
+        'short_description',
+        'image',
+        'price',
+        'special_price',
+        'special_from_date',
+        'special_to_date',
+        'tax_class_id',
+        'weight',
+        'status',
+        'visibility',
+        'url_key',
+        'price_type',
+        'price_view',
+        'color',
+        'size',
+        'material',
+        'acp_enable_search',
+        'acp_enable_checkout',
+    ];
 
     public function __construct(
         private readonly CollectionFactory $productCollectionFactory,
-        private readonly ScopeConfigInterface $scopeConfig,
-        private readonly StoreManagerInterface $storeManager,
-        private readonly ProductRepositoryInterface $productRepository,
-        private readonly CacheInterface $cache,
-        private readonly SerializerInterface $serializer,
-        private readonly StockRegistryInterface $stockRegistry,
-        private readonly GalleryReadHandler $galleryReadHandler,
-        private readonly Configurable $configurableType
+        private readonly Config $config,
+        private readonly FeedContextFactory $contextFactory,
+        private readonly RowBuilder $rowBuilder,
+        private readonly ReviewSummaryProvider $reviewSummaryProvider,
+        private readonly Configurable $configurableType,
+        private readonly Visibility $visibility,
+        private readonly StockHelper $stockHelper,
+        private readonly EavConfig $eavConfig,
+        private readonly Emulation $emulation,
+        private readonly State $appState
     ) {
     }
 
     /**
-     * Generate product feed as JSON (with caching)
+     * Build the feed of a store view and hand every row to $writeRow.
+     *
+     * @param callable(array<string, mixed>): void $writeRow
+     * @throws LocalizedException
      */
-    public function generate(): array
+    public function generate(int $storeId, callable $writeRow): FeedResult
     {
-        $cacheKey = $this->getCacheKey();
-
-        // Try to load from cache
-        $cachedFeed = $this->cache->load($cacheKey);
-        if ($cachedFeed) {
-            return $this->serializer->unserialize($cachedFeed);
-        }
-
-        // Generate fresh feed
-        $products = $this->getProducts();
-        $feed = [];
-
-        foreach ($products as $product) {
-            // Skip products with acp_enable_search disabled
-            if ($product->getData('acp_enable_search') === '0') {
-                continue;
-            }
-
-            $feed[] = $this->formatProduct($product);
-        }
-
-        $result = [
-            'products' => $feed,
-            'total_count' => count($feed),
-            'generated_at' => date('c'),
-            'store' => $this->storeManager->getStore()->getName(),
-            'supported_currencies' => $this->storeManager->getStore()->getAvailableCurrencyCodes(true)
-        ];
-
-        // Save to cache
-        $this->cache->save(
-            $this->serializer->serialize($result),
-            $cacheKey,
-            [self::CACHE_TAG],
-            self::CACHE_LIFETIME
+        // Prices, URLs and design need the frontend area, also when called from the CLI or cron
+        return $this->appState->emulateAreaCode(
+            Area::AREA_FRONTEND,
+            fn (): FeedResult => $this->generateForStore($storeId, $writeRow)
         );
+    }
+
+    /**
+     * @param callable(array<string, mixed>): void $writeRow
+     * @throws LocalizedException
+     */
+    private function generateForStore(int $storeId, callable $writeRow): FeedResult
+    {
+        $result = new FeedResult();
+
+        $this->emulation->startEnvironmentEmulation($storeId, Area::AREA_FRONTEND, true);
+        try {
+            $context = $this->contextFactory->create($storeId);
+            $attributes = $this->getAttributesToSelect($context);
+            $remaining = $this->config->getMaxProducts($storeId);
+            $lastId = 0;
+
+            while ($remaining > 0) {
+                $products = $this->loadProducts($context, $attributes, $lastId, min(self::BATCH_SIZE, $remaining));
+                if ($products === []) {
+                    break;
+                }
+                $reviews = $this->config->isReviewDataIncluded($storeId)
+                    ? $this->reviewSummaryProvider->getSummaries(array_keys($products), $storeId)
+                    : [];
+
+                foreach ($products as $productId => $product) {
+                    $lastId = $productId;
+                    $remaining--;
+                    $this->exportProduct($product, $context, $attributes, $reviews[$productId] ?? null, $writeRow, $result);
+                }
+            }
+        } finally {
+            $this->emulation->stopEnvironmentEmulation();
+        }
 
         return $result;
     }
 
     /**
-     * Get cache key for product feed
+     * @param string[] $attributes
+     * @param array{count: int, rating: string}|null $reviewSummary
+     * @param callable(array<string, mixed>): void $writeRow
      */
-    private function getCacheKey(): string
-    {
-        $storeId = $this->storeManager->getStore()->getId();
-        return self::CACHE_TAG . '_store_' . $storeId;
+    private function exportProduct(
+        Product $product,
+        FeedContext $context,
+        array $attributes,
+        ?array $reviewSummary,
+        callable $writeRow,
+        FeedResult $result
+    ): void {
+        if ($this->isSearchDisabled($product)) {
+            $result->addSkipped(RowSkippedException::REASON_SEARCH_DISABLED);
+            return;
+        }
+        if ($product->getTypeId() === self::TYPE_GROUPED) {
+            // A grouped product is not purchasable itself; its simple products have their own rows
+            $result->addSkipped(RowSkippedException::REASON_UNSUPPORTED_TYPE);
+            return;
+        }
+
+        if ($product->getTypeId() !== Configurable::TYPE_CODE) {
+            $this->writeRow($product, $context, null, [], $reviewSummary, $writeRow, $result);
+            return;
+        }
+
+        $variants = $this->loadVariants($product, $context, $attributes);
+        if ($variants === []) {
+            $result->addSkipped(RowSkippedException::REASON_NO_VARIANTS);
+            return;
+        }
+        $optionAttributes = $this->getOptionAttributes($product);
+        foreach ($variants as $variant) {
+            $options = $this->getVariantOptions($variant, $optionAttributes);
+            $this->writeRow($variant, $context, $product, $options, $reviewSummary, $writeRow, $result);
+        }
     }
 
     /**
-     * Get products for feed
+     * @param array<string, string> $variantOptions
+     * @param array{count: int, rating: string}|null $reviewSummary
+     * @param callable(array<string, mixed>): void $writeRow
      */
-    private function getProducts(): array
+    private function writeRow(
+        Product $product,
+        FeedContext $context,
+        ?Product $parent,
+        array $variantOptions,
+        ?array $reviewSummary,
+        callable $writeRow,
+        FeedResult $result
+    ): void {
+        try {
+            $writeRow($this->rowBuilder->build($product, $context, $parent, $variantOptions, $reviewSummary));
+            $result->addRow();
+        } catch (RowSkippedException $exception) {
+            $result->addSkipped($exception->getMessage());
+        }
+    }
+
+    /**
+     * Next batch of products that are enabled and visible in the store, keyed by ID.
+     *
+     * @param string[] $attributes
+     * @return array<int, Product>
+     */
+    private function loadProducts(FeedContext $context, array $attributes, int $afterId, int $limit): array
     {
         $collection = $this->productCollectionFactory->create();
-        
-        // Add attributes needed for feed (ACP spec requirements)
-        $collection->addAttributeToSelect([
-            'name',
-            'sku',
-            'price',
-            'description',
-            'short_description',
-            'image',
-            'status',
-            'visibility',
-            'manufacturer',        // Brand per ACP spec
-            'gtin',                // Global Trade Item Number
-            'mpn',                 // Manufacturer Part Number
-            'acp_enable_search',   // Per-product search control
-            'acp_enable_checkout'  // Per-product checkout control
-        ]);
+        $collection->setStoreId($context->storeId)
+            ->addStoreFilter($context->storeId)
+            ->addAttributeToSelect($attributes)
+            ->addAttributeToFilter('status', ['eq' => Status::STATUS_ENABLED])
+            ->setVisibility($this->visibility->getVisibleInSiteIds())
+            ->addUrlRewrite()
+            ->addFieldToFilter('entity_id', ['gt' => $afterId])
+            ->setOrder('entity_id', Collection::SORT_ORDER_ASC)
+            ->setPageSize($limit)
+            ->setCurPage(1);
 
-        // Only visible, enabled, in-stock products
-        $collection->addAttributeToFilter('status', ['eq' => 1]);
-        $collection->addAttributeToFilter('visibility', ['neq' => 1]); // Not "Not Visible Individually"
-
-        // Filter by categories if configured
-        $categories = $this->getCategoriesFilter();
-        if (!empty($categories)) {
-            $collection->addCategoriesFilter(['in' => $categories]);
+        $categoryIds = $this->config->getCategoryIds($context->storeId);
+        if ($categoryIds !== []) {
+            $collection->addCategoriesFilter(['in' => $categoryIds]);
         }
 
-        // Limit products
-        $maxProducts = (int)$this->scopeConfig->getValue(self::CONFIG_PATH_MAX_PRODUCTS) ?: 1000;
-        $collection->setPageSize($maxProducts);
-
-        return $collection->getItems();
+        return $this->loadWithRelatedData($collection, true);
     }
 
     /**
-     * Format product for feed per ACP specification
+     * Enabled simple products of a configurable product, keyed by ID.
+     *
+     * @param string[] $attributes
+     * @return array<int, Product>
      */
-    private function formatProduct(ProductInterface $product): array
+    private function loadVariants(Product $configurable, FeedContext $context, array $attributes): array
     {
-        $store = $this->storeManager->getStore();
-        $currencyCode = $store->getCurrentCurrency()->getCode();
+        $collection = $this->configurableType->getUsedProductCollection($configurable);
+        $collection->setStoreId($context->storeId)
+            ->addAttributeToSelect($attributes)
+            ->addAttributeToFilter('status', ['eq' => Status::STATUS_ENABLED])
+            ->setOrder('entity_id', Collection::SORT_ORDER_ASC);
 
-        // Build ACP-compliant product data
-        $data = [
-            // Required fields
-            'id' => (string)$product->getId(),
-            'title' => $product->getName(), // ACP spec uses 'title' not 'name'
-            'description' => $this->cleanDescription($product->getDescription()),
-            'link' => $product->getProductUrl(), // ACP spec uses 'link' not 'url'
-            'price' => [
-                'amount' => $this->convertToCents($this->getProductPrice($product)),
-                'currency' => $currencyCode
-            ],
-            'availability' => $product->isSalable() ? 'in_stock' : 'out_of_stock',
-
-            // Recommended fields
-            'sku' => $product->getSku(),
-            'images' => $this->getAllProductImages($product),
-            'brand' => $this->getBrand($product),
-            'categories' => $this->getProductCategoryNames($product),
-
-            // ACP spec flags (use product attributes, fallback to defaults)
-            'enable_search' => $product->getData('acp_enable_search') !== '0',
-            'enable_checkout' => $product->getData('acp_enable_checkout') !== '0' && $product->isSalable(),
-
-            // Inventory
-            'inventory_quantity' => $this->getInventoryQuantity($product),
-        ];
-
-        // Add GTIN if available
-        $gtin = $product->getData('gtin');
-        if ($gtin) {
-            $data['gtin'] = $gtin;
+        foreach ($this->getOptionAttributes($configurable) as $attributeCode => $attribute) {
+            $collection->addAttributeToSelect($attributeCode);
         }
 
-        // Add MPN if available
-        $mpn = $product->getData('mpn');
-        if ($mpn) {
-            $data['mpn'] = $mpn;
-        }
-
-        // Add variants for configurable products
-        if ($product->getTypeId() === 'configurable') {
-            $data['variants'] = $this->getProductVariants($product);
-        }
-
-        return $data;
+        return $this->loadWithRelatedData($collection, false);
     }
 
     /**
-     * Get product price handling all product types
+     * @return array<int, Product>
      */
-    private function getProductPrice(ProductInterface $product): float
+    private function loadWithRelatedData(Collection $collection, bool $withCategories): array
     {
-        $price = 0.0;
-
-        switch ($product->getTypeId()) {
-            case 'simple':
-            case 'virtual':
-            case 'downloadable':
-                // Simple products have direct price
-                $price = (float)$product->getFinalPrice();
-                break;
-
-            case 'configurable':
-                // Get minimum price from child products
-                $price = (float)$product->getPriceInfo()
-                    ->getPrice('final_price')
-                    ->getMinimalPrice()
-                    ->getValue();
-                break;
-
-            case 'bundle':
-                // Get minimum bundle price
-                $price = (float)$product->getPriceInfo()
-                    ->getPrice('final_price')
-                    ->getMinimalPrice()
-                    ->getValue();
-                break;
-
-            case 'grouped':
-                // Get minimum price from associated products
-                $price = (float)$product->getPriceInfo()
-                    ->getPrice('final_price')
-                    ->getMinimalPrice()
-                    ->getValue();
-                break;
-
-            default:
-                // Fallback to regular price
-                $price = (float)$product->getFinalPrice();
-        }
-
-        return max($price, 0.0); // Ensure non-negative
-    }
-
-    /**
-     * Clean HTML from description for AI consumption
-     */
-    private function cleanDescription(?string $description): string
-    {
-        if (empty($description)) {
-            return '';
-        }
-
-        // Strip HTML tags
-        $text = strip_tags($description);
-        
-        // Remove extra whitespace
-        $text = preg_replace('/\s+/', ' ', $text);
-        
-        // Trim and limit length for AI context
-        $text = trim($text);
-        return mb_substr($text, 0, 500);
-    }
-
-    /**
-     * Get product image URL
-     */
-    private function getProductImageUrl(ProductInterface $product): ?string
-    {
-        $image = $product->getImage();
-        if (empty($image) || $image === 'no_selection') {
-            return null;
-        }
-
-        $store = $this->storeManager->getStore();
-        return $store->getBaseUrl(UrlInterface::URL_TYPE_MEDIA) . 'catalog/product' . $image;
-    }
-
-    /**
-     * Get category names for product
-     */
-    private function getProductCategoryNames(ProductInterface $product): array
-    {
-        $categoryIds = $product->getCategoryIds();
-        if (empty($categoryIds)) {
+        // Keep out-of-stock products (the feed has an availability for them), whatever the storefront shows.
+        // The flag stops the frontend-only stock filter, so web, CLI and cron produce the same feed.
+        $collection->setFlag('has_stock_status_filter', true);
+        $collection->load();
+        if ($collection->count() === 0) {
             return [];
         }
+        if ($withCategories) {
+            $collection->addCategoryIds();
+        }
+        $collection->addMediaGalleryData();
+        $this->stockHelper->addStockStatusToProducts($collection);
 
-        // TODO: Load category names (requires category repository)
-        return $categoryIds;
-    }
-
-    /**
-     * Get categories filter from config
-     */
-    private function getCategoriesFilter(): array
-    {
-        $categories = $this->scopeConfig->getValue(self::CONFIG_PATH_CATEGORIES);
-        if (empty($categories)) {
-            return [];
+        $products = [];
+        foreach ($collection as $product) {
+            $products[(int)$product->getId()] = $product;
         }
 
-        return array_filter(explode(',', $categories));
+        return $products;
     }
 
     /**
-     * Get all product images (not just primary)
+     * Attributes that define the variants of a configurable product, by attribute code.
+     *
+     * @return array<string, \Magento\Eav\Model\Entity\Attribute\AbstractAttribute>
      */
-    private function getAllProductImages(ProductInterface $product): array
+    private function getOptionAttributes(Product $configurable): array
     {
-        $images = [];
-        $store = $this->storeManager->getStore();
-        $baseUrl = $store->getBaseUrl(UrlInterface::URL_TYPE_MEDIA) . 'catalog/product';
-
-        // Load gallery images
-        $this->galleryReadHandler->execute($product);
-        $galleryImages = $product->getMediaGalleryImages();
-
-        if ($galleryImages) {
-            foreach ($galleryImages as $image) {
-                $images[] = $baseUrl . $image->getFile();
-            }
-        } elseif ($product->getImage() && $product->getImage() !== 'no_selection') {
-            // Fallback to primary image
-            $images[] = $baseUrl . $product->getImage();
-        }
-
-        return $images;
-    }
-
-    /**
-     * Get brand/manufacturer
-     */
-    private function getBrand(ProductInterface $product): ?string
-    {
-        $manufacturerId = $product->getData('manufacturer');
-        if ($manufacturerId) {
-            $attribute = $product->getResource()->getAttribute('manufacturer');
-            if ($attribute && $attribute->usesSource()) {
-                return $attribute->getSource()->getOptionText($manufacturerId);
+        $attributes = [];
+        foreach ($this->configurableType->getConfigurableAttributes($configurable) as $configurableAttribute) {
+            $attribute = $configurableAttribute->getProductAttribute();
+            if ($attribute && $attribute->getAttributeCode()) {
+                $attributes[(string)$attribute->getAttributeCode()] = $attribute;
             }
         }
 
-        return null;
+        return $attributes;
     }
 
     /**
-     * Get inventory quantity
+     * @param array<string, \Magento\Eav\Model\Entity\Attribute\AbstractAttribute> $optionAttributes
+     * @return array<string, string>
      */
-    private function getInventoryQuantity(ProductInterface $product): int
+    private function getVariantOptions(Product $variant, array $optionAttributes): array
     {
-        try {
-            $stockItem = $this->stockRegistry->getStockItemBySku($product->getSku());
-            return (int)$stockItem->getQty();
-        } catch (\Exception $e) {
-            return 0;
-        }
-    }
-
-    /**
-     * Get product variants for configurables
-     */
-    private function getProductVariants(ProductInterface $product): array
-    {
-        $variants = [];
-
-        try {
-            $childProducts = $this->configurableType->getUsedProducts($product);
-
-            foreach ($childProducts as $child) {
-                $variants[] = [
-                    'id' => (string)$child->getId(),
-                    'sku' => $child->getSku(),
-                    'title' => $child->getName(),
-                    'price' => [
-                        'amount' => $this->convertToCents((float)$child->getFinalPrice()),
-                        'currency' => $this->storeManager->getStore()->getCurrentCurrency()->getCode()
-                    ],
-                    'availability' => $child->isSalable() ? 'in_stock' : 'out_of_stock',
-                    'inventory_quantity' => $this->getInventoryQuantity($child),
-                ];
+        $options = [];
+        foreach ($optionAttributes as $attributeCode => $attribute) {
+            $value = $variant->getData($attributeCode);
+            if ($value === null || $value === '') {
+                continue;
             }
-        } catch (\Exception $e) {
-            // If can't load variants, return empty array
-            return [];
+            $label = $attribute->usesSource() ? $attribute->getSource()->getOptionText($value) : $value;
+            $label = is_array($label) ? implode(', ', $label) : trim((string)$label);
+            if ($label !== '') {
+                $options[$attributeCode] = $label;
+            }
         }
 
-        return $variants;
+        return $options;
     }
 
     /**
-     * Convert dollar amount to cents (integer)
-     * ACP spec requires monetary values as non-negative integers
+     * Attribute codes to load, limited to the ones that exist in this installation.
+     *
+     * @return string[]
      */
-    private function convertToCents(float $amount): int
+    private function getAttributesToSelect(FeedContext $context): array
     {
-        return (int)round($amount * 100);
+        $codes = array_filter(array_merge(
+            self::BASE_ATTRIBUTES,
+            [$context->brandAttribute, $context->gtinAttribute, $context->mpnAttribute]
+        ));
+
+        $existing = [];
+        foreach (array_unique($codes) as $code) {
+            $attribute = $this->eavConfig->getAttribute(Product::ENTITY, $code);
+            if ($attribute && $attribute->getId()) {
+                $existing[] = $code;
+            }
+        }
+
+        return $existing;
+    }
+
+    private function isSearchDisabled(Product $product): bool
+    {
+        $value = $product->getData('acp_enable_search');
+
+        return $value !== null && $value !== '' && (int)$value === 0;
     }
 }

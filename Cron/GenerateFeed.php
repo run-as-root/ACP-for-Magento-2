@@ -10,40 +10,47 @@ declare(strict_types=1);
 
 namespace RunAsRoot\AgenticCommerceProtocol\Cron;
 
+use Magento\Store\Model\StoreManagerInterface;
 use Psr\Log\LoggerInterface;
+use RunAsRoot\AgenticCommerceProtocol\Model\Feed\Config;
 use RunAsRoot\AgenticCommerceProtocol\Model\Feed\Generator\StaticFeedGenerator;
 
 /**
- * Scheduled task to regenerate product feed
+ * Regenerates the feed file of every store view that has the product feed enabled.
  */
 class GenerateFeed
 {
     public function __construct(
         private readonly StaticFeedGenerator $feedGenerator,
+        private readonly StoreManagerInterface $storeManager,
+        private readonly Config $config,
         private readonly LoggerInterface $logger
     ) {
     }
 
-    /**
-     * Execute cron job
-     */
     public function execute(): void
     {
-        $this->logger->info('ACP: Starting scheduled feed generation');
+        foreach ($this->storeManager->getStores() as $store) {
+            $storeId = (int)$store->getId();
+            if (!$store->getIsActive() || !$this->config->isEnabled($storeId)) {
+                continue;
+            }
 
-        try {
-            $result = $this->feedGenerator->generate(0, 'feed.json');
-
-            $this->logger->info('ACP: Feed generated successfully', [
-                'products' => $result['product_count'],
-                'size' => $result['file_size'],
-                'path' => $result['relative_path']
-            ]);
-        } catch (\Exception $e) {
-            $this->logger->error('ACP: Feed generation failed', [
-                'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
-            ]);
+            try {
+                $result = $this->feedGenerator->generate($storeId);
+                $this->logger->info('ACP: Feed generated successfully', [
+                    'store' => $store->getCode(),
+                    'products' => $result['product_count'],
+                    'skipped' => $result['skipped'],
+                    'size' => $result['file_size'],
+                    'path' => $result['relative_path'],
+                ]);
+            } catch (\Throwable $exception) {
+                $this->logger->error('ACP: Feed generation failed', [
+                    'store' => $store->getCode(),
+                    'error' => $exception->getMessage(),
+                ]);
+            }
         }
     }
 }
