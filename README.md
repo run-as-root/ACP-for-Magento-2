@@ -12,7 +12,7 @@ a product feed in the format ChatGPT ingests, and the protocol's checkout API.
 | Part | State |
 |---|---|
 | **Product feed** | Follows the current [OpenAI product feed spec](https://developers.openai.com/commerce/specs/file-upload/products). Verified on Mage-OS 4 (Magento 2.4.9 code base); compiles on Magento Open Source 2.4.7 to 2.4.9. |
-| **Checkout API** | Implements the Agentic Checkout REST API of [ACP `2026-04-17`](https://github.com/agentic-commerce-protocol/agentic-commerce-protocol). Its responses validate against the protocol's JSON schema, and the whole flow is tested on Mage-OS 4 against a stubbed Stripe API. It has **not** been run against a live agent platform or a live Stripe account. Treat it as beta and test in a sandbox first. |
+| **Checkout API** | Implements the Agentic Checkout API of [ACP `2026-04-17`](https://github.com/agentic-commerce-protocol/agentic-commerce-protocol), as REST API and as MCP tools. Its responses validate against the protocol's JSON schema, and the whole flow is tested on Mage-OS 4 against a stubbed Stripe API. It has **not** been run against a live agent platform or a live Stripe account. Treat it as beta and test in a sandbox first. |
 
 OpenAI's current merchant documentation for ChatGPT describes paying on the merchant's own checkout
 (ChatGPT Wallet) and plugins, not this REST API. Ask your agent platform which ACP version and transport it
@@ -187,13 +187,54 @@ The protocol leaves the signature algorithm to the seller. With **Require Signed
 expects a `Timestamp` header (RFC 3339) and a `Signature` header with the HMAC-SHA256 of
 `<Timestamp header>.<raw body>`, base64url or hex encoded, and rejects timestamps outside the tolerance.
 
+### MCP endpoint
+
+The same five operations are available as [Model Context Protocol](https://modelcontextprotocol.io) tools at
+`/acp/mcp`, following the protocol's MCP transport binding. Turn it off with **Enable MCP Endpoint**.
+
+| Tool | REST operation |
+|---|---|
+| `create_checkout_session` | `POST /acp/checkout_sessions` |
+| `get_checkout_session` | `GET /acp/checkout_sessions/{id}` |
+| `update_checkout_session` | `POST /acp/checkout_sessions/{id}` |
+| `complete_checkout_session` | `POST /acp/checkout_sessions/{id}/complete` |
+| `cancel_checkout_session` | `POST /acp/checkout_sessions/{id}/cancel` |
+
+Every tool takes `meta` (the REST headers: `api_version` is required, `idempotency_key` is optional), `id`
+(the session, not on create) and `payload` (the REST request body):
+
+```bash
+curl -X POST https://example.com/acp/mcp \
+  -H 'Authorization: Bearer <api key>' \
+  -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"create_checkout_session","arguments":{
+        "meta":{"api_version":"2026-04-17","idempotency_key":"5f0c1a9e-7c56-4c5e-9d0b-0d6f6f0b7c11"},
+        "payload":{"currency":"eur","line_items":[{"id":"MUG-350","quantity":2}],"capabilities":{}}}}}'
+```
+
+- **Transport:** Streamable HTTP, stateless. Every `POST` gets one JSON response; there are no MCP sessions and
+  no event streams (`GET` answers `405`). MCP protocol versions `2025-03-26` to `2025-11-25`.
+- **Authentication:** the API key as bearer token on the HTTP request, never in the tool arguments. The endpoint
+  does not offer OAuth, so the MCP client must be able to send a static `Authorization` header.
+- **Results:** a normal MCP tool result. The checkout session is in `structuredContent` and, as JSON text, in
+  `content`. The binding's examples show the session directly as the JSON-RPC result, which MCP clients reject.
+- **Errors:** as the binding defines, a JSON-RPC error with code `-32000` and the ACP error object in `data`.
+  A malformed tool call (unknown tool, missing `meta`, `id` or `payload`) gets `-32602`.
+- **Idempotency:** with `meta.idempotency_key` a call behaves like the REST request with that header, and both
+  transports share the stored responses. Without it the call is simply executed.
+- **Signatures:** with **Require Signed Requests** on, `meta.timestamp` and `meta.signature` are required. The
+  signature is the HMAC-SHA256 of `<meta.timestamp>.<payload>`, with the payload as compact JSON with object
+  keys sorted (`{}` when there is none). The binding does not define this; it is this module's reading.
+- **Tool schemas** are the protocol's request schemas (`etc/mcp/tools.json`, built by `dev/build-mcp-tools.py`),
+  plus the optional `quantity` on items.
+
 ### Not supported
 
 - Customer accounts: all orders are guest orders, so guest checkout must be allowed.
 - 3-D Secure and other interventions, delegated authentication.
 - Several shipments per order (`fulfillment_groups`), pickup and local delivery options.
 - Other currencies than the store view's display currency.
-- The MCP transport, the cart API and the feed API of the protocol.
+- The cart API and the feed API of the protocol. On the MCP endpoint: OAuth, MCP sessions and event streams.
 - Products that need options chosen at purchase (configurable parents, bundles, custom options). Configurable
   variants are bought by their own SKU, as listed in the feed.
 
