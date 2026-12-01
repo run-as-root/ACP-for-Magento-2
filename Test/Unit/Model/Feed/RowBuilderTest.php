@@ -44,7 +44,7 @@ final class RowBuilderTest extends TestCase
         $this->rowBuilder = new RowBuilder(
             $mediaConfig,
             $this->categoryPathProvider,
-            new Money(),
+            new Money(new \RunAsRoot\AgenticCommerceProtocol\Model\Currency\MinorUnits()),
             new Gtin(),
             new PlainText()
         );

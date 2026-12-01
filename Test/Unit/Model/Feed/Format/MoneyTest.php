@@ -22,7 +22,7 @@ final class MoneyTest extends TestCase
     #[DataProvider('amountProvider')]
     public function test_format(float $amount, string $currency, string $expected): void
     {
-        $this->assertSame($expected, (new Money())->format($amount, $currency));
+        $this->assertSame($expected, (new Money(new \RunAsRoot\AgenticCommerceProtocol\Model\Currency\MinorUnits()))->format($amount, $currency));
     }
 
     public static function amountProvider(): array
