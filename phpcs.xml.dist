@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<ruleset name="RunAsRoot_AgenticCommerceProtocol">
+    <config name="ignore_warnings_on_exit" value="1"/>
+    <file>.</file>
+    <exclude-pattern>*/vendor/*</exclude-pattern>
+    <rule ref="Magento2"/>
+
+    <rule ref="Magento2.PHP.FinalImplementation">
+        <exclude-pattern>*/Test/Unit/*</exclude-pattern>
+    </rule>
+    <!-- The standalone bootstrap generates factory stubs for unit tests. -->
+    <rule ref="Magento2.Security.InsecureFunction.Found">
+        <exclude-pattern>*/Test/Unit/bootstrap.php</exclude-pattern>
+    </rule>
+</ruleset>
