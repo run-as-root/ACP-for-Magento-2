@@ -11,6 +11,7 @@ declare(strict_types=1);
 namespace RunAsRoot\AgenticCommerceProtocol\Model\Checkout;
 
 use Magento\Framework\App\Config\ScopeConfigInterface;
+use Magento\Framework\Exception\ConfigurationMismatchException;
 use Magento\Store\Model\ScopeInterface;
 
 /**
@@ -84,9 +85,10 @@ class Config
 
     public function getWebhookUrl(int $storeId): ?string
     {
-        $url = $this->getValue('acp/webhooks/endpoint_url', $storeId);
+        $path = 'acp/webhooks/endpoint_url';
+        $url = $this->getValue($path, $storeId);
 
-        return $url !== null && preg_match('#^https?://#i', $url) === 1 ? $url : null;
+        return $url === null ? null : $this->requireHttps($url, $path);
     }
 
     public function getWebhookSecret(int $storeId): ?string
@@ -119,7 +121,19 @@ class Config
      */
     public function getStripeApiBase(int $storeId): string
     {
-        return rtrim($this->getValue('acp/stripe/api_base', $storeId) ?? 'https://api.stripe.com', '/');
+        $path = 'acp/stripe/api_base';
+        $base = $this->getValue($path, $storeId) ?? 'https://api.stripe.com';
+
+        return rtrim($this->requireHttps($base, $path), '/');
+    }
+
+    private function requireHttps(string $url, string $path): string
+    {
+        if (stripos($url, 'https://') !== 0 || filter_var($url, FILTER_VALIDATE_URL) === false) {
+            throw new ConfigurationMismatchException(__('Configure a valid HTTPS URL for %1.', $path));
+        }
+
+        return $url;
     }
 
     /**

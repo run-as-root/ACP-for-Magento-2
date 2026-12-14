@@ -29,6 +29,7 @@ composer.lock
 auth.json
 
 # Development scripts
+__pycache__/
 install-magento.sh
 setup-complete.sh
 *.sh

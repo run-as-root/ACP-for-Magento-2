@@ -87,7 +87,9 @@ class Sender
             ['type' => $event['event_type'], 'data' => $data],
             JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
         );
+        $url = (string)$this->config->getWebhookUrl($storeId);
         $curl = $this->curlFactory->create();
+        $curl->setOption(CURLOPT_FOLLOWLOCATION, false);
         $curl->setTimeout(self::TIMEOUT_SECONDS);
         $curl->setHeaders([
             'Content-Type' => 'application/json',
@@ -99,7 +101,7 @@ class Sender
             'Request-Id' => 'acp_event_' . $event['event_id'],
             'User-Agent' => 'run-as-root-acp-magento',
         ]);
-        $curl->post((string)$this->config->getWebhookUrl($storeId), $body);
+        $curl->post($url, $body);
 
         $status = (int)$curl->getStatus();
         if ($status < 200 || $status >= 300) {
