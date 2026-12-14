@@ -1,0 +1,84 @@
+{
+  "de": {
+    "id": "session-de",
+    "currency": "eur",
+    "line_items": [
+      {
+        "id": "li_11",
+        "item": {"id": "CITY-M", "name": "City helmet Blue M", "unit_amount": 6218},
+        "quantity": 1,
+        "totals": [
+          {"type": "items_base_amount", "amount": 6218},
+          {"type": "discount", "amount": 200},
+          {"type": "subtotal", "amount": 6018},
+          {"type": "tax", "amount": 1143},
+          {"type": "total", "amount": 7161}
+        ]
+      }
+    ],
+    "selected_fulfillment_options": [{"type": "shipping", "option_id": "flatrate_flatrate", "item_ids": ["CITY-M"]}],
+    "fulfillment_options": [
+      {
+        "type": "shipping",
+        "id": "flatrate_flatrate",
+        "title": "Flat rate",
+        "totals": [{"type": "total", "amount": 595}]
+      }
+    ],
+    "totals": [
+      {"type": "items_base_amount", "amount": 6218},
+      {"type": "items_discount", "amount": 200},
+      {"type": "subtotal", "amount": 6018},
+      {"type": "fulfillment", "amount": 500},
+      {"type": "tax", "amount": 1238},
+      {"type": "total", "amount": 7756}
+    ]
+  },
+  "unavailable": {
+    "id": "li_unavailable_b7a4d1700141",
+    "item": {"id": "CITY-L", "name": "City helmet Blue L", "unit_amount": 7400},
+    "quantity": 1,
+    "availability_status": "out_of_stock",
+    "totals": [
+      {"type": "items_base_amount", "amount": 0},
+      {"type": "discount", "amount": 0},
+      {"type": "subtotal", "amount": 0},
+      {"type": "tax", "amount": 0},
+      {"type": "total", "amount": 0}
+    ]
+  },
+  "ch": {
+    "id": "session-ch",
+    "currency": "chf",
+    "line_items": [
+      {
+        "id": "li_11",
+        "item": {"id": "CITY-M", "name": "City helmet Blue M", "unit_amount": 7308},
+        "quantity": 1,
+        "totals": [
+          {"type": "items_base_amount", "amount": 7308},
+          {"type": "discount", "amount": 0},
+          {"type": "subtotal", "amount": 7308},
+          {"type": "tax", "amount": 592},
+          {"type": "total", "amount": 7900}
+        ]
+      }
+    ],
+    "selected_fulfillment_options": [{"type": "shipping", "option_id": "flatrate_flatrate", "item_ids": ["CITY-M"]}],
+    "fulfillment_options": [
+      {
+        "type": "shipping",
+        "id": "flatrate_flatrate",
+        "title": "Flat rate",
+        "totals": [{"type": "total", "amount": 0}]
+      }
+    ],
+    "totals": [
+      {"type": "items_base_amount", "amount": 7308},
+      {"type": "subtotal", "amount": 7308},
+      {"type": "fulfillment", "amount": 0},
+      {"type": "tax", "amount": 592},
+      {"type": "total", "amount": 7900}
+    ]
+  }
+}

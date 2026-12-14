@@ -1,0 +1,68 @@
+<?xml version="1.0"?>
+<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0">
+	<channel>
+        <created_at>2026-12-14 08:00</created_at>
+        <item>
+			<g:id><![CDATA[TRAIL-S]]></g:id>
+			<g:title><![CDATA[Trail helmet Blue S]]></g:title>
+			<g:description><![CDATA[Trail helmet]]></g:description>
+			<g:link><![CDATA[https://de.example.test/trail-helmet.html]]></g:link>
+			<g:image_link><![CDATA[https://example.com/media/catalog/product/trail.jpg]]></g:image_link>
+			<g:availability><![CDATA[in_stock]]></g:availability>
+            <g:product_type><![CDATA[Helmets]]></g:product_type>
+			<g:price><![CDATA[69.00 EUR]]></g:price>
+            <g:mpn><![CDATA[TRAIL-S]]></g:mpn>
+            <g:brand><![CDATA[Northline]]></g:brand>
+            <g:item_group_id><![CDATA[TRAIL]]></g:item_group_id>
+            <g:color><![CDATA[Blue]]></g:color>
+            <g:size><![CDATA[S]]></g:size>
+		</item>
+        <item>
+			<g:id><![CDATA[TRAIL-M]]></g:id>
+			<g:title><![CDATA[Trail helmet Blue M]]></g:title>
+			<g:description><![CDATA[Trail helmet]]></g:description>
+			<g:link><![CDATA[https://de.example.test/trail-helmet.html]]></g:link>
+			<g:image_link><![CDATA[https://example.com/media/catalog/product/trail.jpg]]></g:image_link>
+			<g:availability><![CDATA[in_stock]]></g:availability>
+            <g:product_type><![CDATA[Helmets]]></g:product_type>
+			<g:price><![CDATA[89.00 EUR]]></g:price>
+            <g:mpn><![CDATA[TRAIL-M]]></g:mpn>
+            <g:brand><![CDATA[Northline]]></g:brand>
+            <g:item_group_id><![CDATA[TRAIL]]></g:item_group_id>
+            <g:color><![CDATA[Blue]]></g:color>
+            <g:size><![CDATA[M]]></g:size>
+		</item>
+        <item>
+			<g:id><![CDATA[CITY-M]]></g:id>
+			<g:title><![CDATA[City helmet Blue M]]></g:title>
+			<g:description><![CDATA[City helmet]]></g:description>
+			<g:link><![CDATA[https://de.example.test/city-helmet.html]]></g:link>
+			<g:image_link><![CDATA[https://example.com/media/catalog/product/city.jpg]]></g:image_link>
+			<g:availability><![CDATA[in_stock]]></g:availability>
+            <g:product_type><![CDATA[Helmets]]></g:product_type>
+			<g:price><![CDATA[84.00 EUR]]></g:price>
+            <g:sale_price><![CDATA[74.00 EUR]]></g:sale_price>
+            <g:mpn><![CDATA[CITY-M]]></g:mpn>
+            <g:brand><![CDATA[Northline]]></g:brand>
+            <g:item_group_id><![CDATA[CITY]]></g:item_group_id>
+            <g:color><![CDATA[Blue]]></g:color>
+            <g:size><![CDATA[M]]></g:size>
+		</item>
+        <item>
+			<g:id><![CDATA[CITY-L]]></g:id>
+			<g:title><![CDATA[City helmet Blue L]]></g:title>
+			<g:description><![CDATA[City helmet]]></g:description>
+			<g:link><![CDATA[https://de.example.test/city-helmet.html]]></g:link>
+			<g:image_link><![CDATA[https://example.com/media/catalog/product/city.jpg]]></g:image_link>
+			<g:availability><![CDATA[out_of_stock]]></g:availability>
+            <g:product_type><![CDATA[Helmets]]></g:product_type>
+			<g:price><![CDATA[84.00 EUR]]></g:price>
+            <g:sale_price><![CDATA[74.00 EUR]]></g:sale_price>
+            <g:mpn><![CDATA[CITY-L]]></g:mpn>
+            <g:brand><![CDATA[Northline]]></g:brand>
+            <g:item_group_id><![CDATA[CITY]]></g:item_group_id>
+            <g:color><![CDATA[Blue]]></g:color>
+            <g:size><![CDATA[L]]></g:size>
+		</item>
+    </channel>
+</rss>

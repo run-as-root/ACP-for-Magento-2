@@ -89,6 +89,9 @@ bin/magento acp:feed:generate --store=german --output=feed-de.jsonl
 - `GET /acp/feed` returns the feed of the current store view. The response is cached for an hour in the
   **ACP Product Feed** cache type.
 
+For read-only MCP catalog search, UCP and Perplexity, see the
+[discovery experiments and merchant guidance](dev/discovery/README.md).
+
 ## Checkout API
 
 An agent creates a checkout session, updates it until it is ready for payment, and completes it with a payment
