@@ -32,7 +32,9 @@ class Client
      */
     public function post(string $path, array $params, int $storeId, ?string $idempotencyKey = null): array
     {
+        $url = $this->config->getStripeApiBase($storeId) . $path;
         $curl = $this->curlFactory->create();
+        $curl->setOption(CURLOPT_FOLLOWLOCATION, false);
         $curl->setTimeout(self::TIMEOUT_SECONDS);
         $curl->setCredentials((string)$this->config->getStripeSecretKey($storeId), '');
         $curl->addHeader('Content-Type', 'application/x-www-form-urlencoded');
@@ -43,7 +45,7 @@ class Client
             $curl->addHeader('Idempotency-Key', $idempotencyKey);
         }
 
-        $curl->post($this->config->getStripeApiBase($storeId) . $path, http_build_query($params));
+        $curl->post($url, http_build_query($params));
         $body = json_decode((string)$curl->getBody(), true);
 
         return ['status' => (int)$curl->getStatus(), 'body' => is_array($body) ? $body : []];

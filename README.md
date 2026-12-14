@@ -137,12 +137,17 @@ How it maps to Magento:
 1. **Checkout API**: enable it and set an **API Key**, the bearer token the agent platform authenticates with.
 2. **Payment: Stripe Shared Payment Tokens**: enable it and enter your Stripe secret key and account ID
    (see below). Without a payment handler no session can be completed.
-3. **Order Webhooks** (optional): the endpoint URL and signing secret the agent platform gave you.
+3. **Order Webhooks** (optional): the HTTPS endpoint URL and signing secret the agent platform gave you.
 4. **Request Signatures** (optional): reject requests without a valid `Signature` header.
 5. Set the policy URLs in **Product Feed Settings**; they are returned as `links` of each session.
 
 The API runs in the store view the request is routed to, like any storefront URL. The settings above can differ
 per website or store view. Only the display currency of that store view is accepted.
+
+**Before upgrading**, check `acp/webhooks/endpoint_url` and any `acp/stripe/api_base` override in each store.
+Both require HTTPS, including existing settings. Redirects are disabled. An invalid URL stops delivery
+before any data leaves Magento. The configuration error names the setting, and failed webhooks follow
+the normal retry schedule. For local tests use a trusted HTTPS stub or mock `CurlFactory`.
 
 ### Payment
 
