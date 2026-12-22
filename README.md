@@ -122,6 +122,10 @@ How it maps to Magento:
   and tax rules apply. All amounts are integers in minor units. Tax is its own line; the other amounts are net.
 - **Fulfillment options** are the shipping rates for the address. The cheapest one is preselected. A quote with
   only virtual products gets a `digital` option.
+- **Changed totals are never charged silently.** Magento recalculates the quote on completion. If the total or the
+  shipping option then differs from the session the agent last received (a promotion ended, a carrier rate changed,
+  the billing address changed the tax), nothing is charged. The response is the updated, still open session with an
+  `approval_required` message (`requires_buyer_review`). Completing it again accepts the new total.
 - **Discount codes** (`discounts.codes` or `coupons`): Magento applies one coupon code per cart. Further codes
   are reported as rejected.
 - **Status** is `ready_for_payment` as soon as nothing is missing. Until then the `messages` say what is:

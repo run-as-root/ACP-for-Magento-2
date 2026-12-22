@@ -18,6 +18,7 @@ use Magento\Quote\Model\QuoteFactory;
 use Magento\Sales\Api\OrderRepositoryInterface;
 use Magento\Sales\Model\Order;
 use Magento\Store\Model\StoreManagerInterface;
+use RunAsRoot\AgenticCommerceProtocol\Exception\OfferChangedException;
 use RunAsRoot\AgenticCommerceProtocol\Exception\PaymentDeclinedException;
 use RunAsRoot\AgenticCommerceProtocol\Model\Api\ApiException;
 use RunAsRoot\AgenticCommerceProtocol\Model\Checkout\Render\SessionRenderer;
@@ -45,6 +46,7 @@ class SessionService
         private readonly OrderPlacer $orderPlacer,
         private readonly Queue $webhookQueue,
         private readonly StaleSessionRecovery $staleSessionRecovery,
+        private readonly Offer $offer,
         private readonly Config $config
     ) {
     }
@@ -178,6 +180,20 @@ class SessionService
             return $this->render($this->reload($session), [
                 $this->readiness->error('payment_declined', $exception->getMessage(), '$.payment_data'),
             ]);
+        } catch (OfferChangedException) {
+            $this->sessionResource->transition($session, [Session::STATUS_IN_PROGRESS], Session::STATUS_OPEN);
+
+            return $this->render($this->reload($session), [
+                $this->readiness->error(
+                    'approval_required',
+                    (string)__(
+                        'The total or the shipping option changed since the session was last returned. Nothing was '
+                        . 'charged. Show the buyer the updated session and complete it again once they agree.'
+                    ),
+                    '$.totals',
+                    'requires_buyer_review'
+                ),
+            ]);
         } catch (\Throwable $exception) {
             $this->sessionResource->transition($session, [Session::STATUS_IN_PROGRESS], Session::STATUS_OPEN);
             throw $exception;
@@ -240,9 +256,14 @@ class SessionService
             );
         }
 
+        // Charge only what the agent has shown the buyer. The session was loaded before the recalculation above.
+        if ($session->shownOffer !== $this->offer->describe($quote)) {
+            throw new OfferChangedException(__('The offer changed since the session was last returned.'));
+        }
+
         try {
             return $this->orderPlacer->place($quote, $handler, $paymentData, $session->data['order_notes'] ?? null);
-        } catch (PaymentDeclinedException $exception) {
+        } catch (PaymentDeclinedException | OfferChangedException $exception) {
             throw $exception;
         } catch (LocalizedException $exception) {
             // Magento refused the order (stock ran out, address rejected, ...): the agent can react to that.
@@ -365,6 +386,8 @@ class SessionService
     }
 
     /**
+     * Builds the response and remembers the offer in it: the agent may complete the session on these terms only.
+     *
      * @param array<int, array<string, string>> $extraMessages
      * @return array<string, mixed>
      */
@@ -380,6 +403,15 @@ class SessionService
             }
         }
 
-        return $this->renderer->render($session, $this->loadQuote($session), $order, $extraMessages);
+        $quote = $this->loadQuote($session);
+        $result = $this->renderer->render($session, $quote, $order, $extraMessages);
+        if ($quote !== null && $session->isOpen()) {
+            $offer = $this->offer->describe($quote);
+            if ($session->shownOffer !== $offer) {
+                $this->sessionResource->saveShownOffer($session, $offer);
+            }
+        }
+
+        return $result;
     }
 }

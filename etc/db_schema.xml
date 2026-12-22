@@ -19,6 +19,7 @@
         <column xsi:type="int" name="order_id" unsigned="true" nullable="true" comment="Magento Order ID"/>
         <column xsi:type="mediumtext" name="session_data" nullable="true" comment="Request Data As JSON"/>
         <column xsi:type="varchar" name="last_webhook_hash" nullable="true" length="64" comment="Hash Of The Last Order State Sent As Webhook"/>
+        <column xsi:type="varchar" name="shown_offer" nullable="true" length="255" comment="Total, Currency And Shipping Method Last Shown To The Agent"/>
         <column xsi:type="timestamp" name="created_at" on_update="false" nullable="false" default="CURRENT_TIMESTAMP" comment="Created At"/>
         <column xsi:type="timestamp" name="updated_at" on_update="true" nullable="false" default="CURRENT_TIMESTAMP" comment="Updated At"/>
         <column xsi:type="timestamp" name="expires_at" on_update="false" nullable="true" comment="Expires At"/>

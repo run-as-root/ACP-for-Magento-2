@@ -22,6 +22,7 @@ class Session
 
     /**
      * @param array<string, mixed> $data what the agent sent and Magento does not store on the quote
+     * @param string|null $shownOffer the offer in the last session object the agent got, see Offer
      */
     public function __construct(
         public string $publicId,
@@ -34,7 +35,8 @@ class Session
         public ?string $createdAt = null,
         public ?string $updatedAt = null,
         public ?int $entityId = null,
-        public ?string $lastWebhookHash = null
+        public ?string $lastWebhookHash = null,
+        public ?string $shownOffer = null
     ) {
     }
 

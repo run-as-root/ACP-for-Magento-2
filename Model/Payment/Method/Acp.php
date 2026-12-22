@@ -24,6 +24,8 @@ use Magento\Payment\Model\InfoInterface;
 use Magento\Payment\Model\Method\AbstractMethod;
 use Magento\Payment\Model\Method\Logger;
 use Magento\Quote\Api\Data\CartInterface;
+use RunAsRoot\AgenticCommerceProtocol\Exception\OfferChangedException;
+use RunAsRoot\AgenticCommerceProtocol\Model\Currency\MinorUnits;
 use RunAsRoot\AgenticCommerceProtocol\Model\Payment\PaymentContext;
 
 /**
@@ -60,6 +62,7 @@ class Acp extends AbstractMethod
         ScopeConfigInterface $scopeConfig,
         Logger $logger,
         private readonly PaymentContext $paymentContext,
+        private readonly MinorUnits $minorUnits,
         ?AbstractResource $resource = null,
         ?AbstractDb $resourceCollection = null,
         array $data = [],
@@ -105,6 +108,17 @@ class Acp extends AbstractMethod
         $handler = $this->paymentContext->getHandler();
         if ($handler === null || !$this->paymentContext->isActiveFor((int)$order->getQuoteId())) {
             throw new LocalizedException(__('This payment can only be captured while the order is placed.'));
+        }
+
+        // Placing the order can still change the total, for example through a cart price rule on the payment method.
+        $total = $this->minorUnits->fromAmount($order->getGrandTotal(), (string)$order->getOrderCurrencyCode());
+        $approvedTotal = $this->paymentContext->getApprovedTotal();
+        if ($total !== $approvedTotal) {
+            throw new OfferChangedException(__(
+                'The order total (%1 in minor units) differs from the total the agent was shown (%2).',
+                $total,
+                (string)$approvedTotal
+            ));
         }
 
         $result = $handler->charge($order, $this->paymentContext->getPaymentData());

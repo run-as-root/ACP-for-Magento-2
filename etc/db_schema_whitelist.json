@@ -19,6 +19,7 @@
             "store_id": true,
             "session_data": true,
             "last_webhook_hash": true,
+            "shown_offer": true,
             "expires_at": true
         },
         "index": {

@@ -16,6 +16,8 @@ use Magento\Quote\Model\Quote;
 use Magento\Sales\Api\OrderRepositoryInterface;
 use Magento\Sales\Model\Order;
 use Psr\Log\LoggerInterface;
+use RunAsRoot\AgenticCommerceProtocol\Exception\OfferChangedException;
+use RunAsRoot\AgenticCommerceProtocol\Model\Currency\MinorUnits;
 use RunAsRoot\AgenticCommerceProtocol\Model\Payment\HandlerInterface;
 use RunAsRoot\AgenticCommerceProtocol\Model\Payment\Method\Acp;
 use RunAsRoot\AgenticCommerceProtocol\Model\Payment\PaymentContext;
@@ -30,6 +32,7 @@ class OrderPlacer
         private readonly CartRepositoryInterface $quoteRepository,
         private readonly OrderRepositoryInterface $orderRepository,
         private readonly PaymentContext $paymentContext,
+        private readonly MinorUnits $minorUnits,
         private readonly LoggerInterface $logger
     ) {
     }
@@ -37,19 +40,29 @@ class OrderPlacer
     /**
      * @param array<string, mixed> $paymentData
      * @throws \RunAsRoot\AgenticCommerceProtocol\Exception\PaymentDeclinedException
+     * @throws \RunAsRoot\AgenticCommerceProtocol\Exception\OfferChangedException
      */
     public function place(Quote $quote, HandlerInterface $handler, array $paymentData, ?string $orderNotes): Order
     {
         $quoteId = (int)$quote->getId();
+        // Read before the payment method is set: saving the quote below collects the totals again.
+        $approvedTotal = $this->minorUnits->fromAmount(
+            $quote->getGrandTotal(),
+            (string)$quote->getQuoteCurrencyCode()
+        );
         $quote->setCheckoutMethod(CartManagementInterface::METHOD_GUEST);
         $quote->setCustomerIsGuest(true);
         $quote->getPayment()->setMethod(Acp::CODE);
         $quote->reserveOrderId();
         $this->quoteRepository->save($quote);
 
-        $this->paymentContext->start($quoteId, $handler, $paymentData);
+        $this->paymentContext->start($quoteId, $handler, $paymentData, $approvedTotal);
         try {
             $orderId = (int)$this->cartManagement->placeOrder($quoteId);
+        } catch (OfferChangedException $exception) {
+            // If this keeps happening, a module adds something to the order that it does not add to the quote.
+            $this->logger->warning('ACP: nothing was charged. ' . $exception->getMessage(), ['quote_id' => $quoteId]);
+            throw $exception;
         } catch (\Throwable $exception) {
             $this->refundOrphanedCharge($handler, (int)$quote->getStoreId(), $quoteId);
             throw $exception;

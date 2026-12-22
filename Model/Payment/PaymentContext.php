@@ -22,14 +22,17 @@ class PaymentContext
     private array $paymentData = [];
     private ?int $quoteId = null;
     private ?string $chargedTransactionId = null;
+    private ?int $approvedTotal = null;
 
     /**
      * @param array<string, mixed> $paymentData
+     * @param int $approvedTotal the most recent total the agent was shown, in minor units; nothing else may be charged
      */
-    public function start(int $quoteId, HandlerInterface $handler, array $paymentData): void
+    public function start(int $quoteId, HandlerInterface $handler, array $paymentData, int $approvedTotal): void
     {
         $this->quoteId = $quoteId;
         $this->handler = $handler;
+        $this->approvedTotal = $approvedTotal;
         $this->paymentData = $paymentData;
         $this->chargedTransactionId = null;
     }
@@ -39,6 +42,7 @@ class PaymentContext
         $this->quoteId = null;
         $this->handler = null;
         $this->paymentData = [];
+        $this->approvedTotal = null;
         $this->chargedTransactionId = null;
     }
 
@@ -58,6 +62,11 @@ class PaymentContext
     public function getPaymentData(): array
     {
         return $this->paymentData;
+    }
+
+    public function getApprovedTotal(): ?int
+    {
+        return $this->approvedTotal;
     }
 
     public function markCharged(string $transactionId): void

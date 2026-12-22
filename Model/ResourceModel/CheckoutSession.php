@@ -79,6 +79,20 @@ class CheckoutSession
     }
 
     /**
+     * Remembers the offer the agent is being shown. A no-op once the session is being completed:
+     * a parallel read must neither approve a new total nor reset the status.
+     */
+    public function saveShownOffer(Session $session, string $offer): void
+    {
+        $this->resourceConnection->getConnection()->update(
+            $this->getTable(),
+            ['shown_offer' => $offer],
+            ['entity_id = ?' => $session->entityId, 'status = ?' => Session::STATUS_OPEN]
+        );
+        $session->shownOffer = $offer;
+    }
+
+    /**
      * Deletes sessions that never became an order.
      */
     public function deleteAbandonedBefore(string $date): int
@@ -125,7 +139,8 @@ class CheckoutSession
             $row['created_at'],
             $row['updated_at'],
             (int)$row['entity_id'],
-            $row['last_webhook_hash']
+            $row['last_webhook_hash'],
+            $row['shown_offer']
         );
     }
 
