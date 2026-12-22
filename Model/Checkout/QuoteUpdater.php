@@ -169,6 +169,10 @@ class QuoteUpdater
             return;
         }
 
+        // A loaded quote holds its shipping method twice. Saving would restore the one in the shipping assignment and
+        // discard the method set below, so leave the address as the only source, as it is on a new quote.
+        $quote->getExtensionAttributes()?->setShippingAssignments([]);
+
         $address = $quote->getShippingAddress();
         $address->setCollectShippingRates(true);
         $quote->setTotalsCollectedFlag(false)->collectTotals();
